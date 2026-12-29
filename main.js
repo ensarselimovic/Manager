@@ -1,10 +1,11 @@
-// Desktop omotac: otvara igru u punom prozoru. F11 prebacuje cijeli ekran, Ctrl+R ponovo ucitava.
+// Desktop omotac: otvara igru preko cijelog ekrana. F11 prebacuje cijeli ekran i prozor, Ctrl+R ponovo ucitava.
 const { app, BrowserWindow, Menu } = require('electron');
 const path = require('path');
 function create() {
-  const win = new BrowserWindow({ width: 1600, height: 900, minWidth: 1000, minHeight: 640, backgroundColor: '#0b1220', autoHideMenuBar: true, show: false, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  const win = new BrowserWindow({ width: 1600, height: 900, minWidth: 1000, minHeight: 640, backgroundColor: '#0b1220', autoHideMenuBar: true, show: false, fullscreen: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
   Menu.setApplicationMenu(null);
-  win.maximize(); win.show();
+  win.once('ready-to-show', () => { win.setFullScreen(true); win.show(); });
+  win.on('leave-full-screen', () => win.maximize());
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown') return;
