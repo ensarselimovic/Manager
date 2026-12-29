@@ -8,7 +8,7 @@
   const club = s => APP.S.clubs[s ? M.m.a : M.m.h];
 
   function startMatch(m) {
-    M = { m, tab: '2d', run: false, speed: 1, acc: 0, last: 0, phase: 0, t: 0, P: [[], []], ball: { x: 50, y: 50, h: 0 }, holder: null, flight: null, sc: null, evq: [], trail: [], sel: null, raf: 0, flash: 0, celeb: null, note: null, card: null, crowd: null };
+    M = { m, tab: (window.THREE && window.innerWidth >= 1000) ? '3d' : '2d', run: false, speed: .8, acc: 0, last: 0, phase: 0, t: 0, P: [[], []], ball: { x: 50, y: 50, h: 0 }, holder: null, flight: null, sc: null, evq: [], trail: [], sel: null, raf: 0, flash: 0, celeb: null, note: null, card: null, crowd: null };
     APP.UI.match = M;
     for (let s = 0; s < 2; s++) for (let i = 0; i < 11; i++) { const b = base(s, i); M.P[s][i] = { x: b.x, y: b.y, vx: 0, vy: 0, ph: Math.random() * 6.28, face: s ? Math.PI : 0 }; }
     draw(); window.scrollTo(0, 0);
@@ -17,7 +17,7 @@
   function draw() {
     const m = M.m, h = club(0), a = club(1), host = m.neutral ? null : h;
     $('#app').innerHTML = `<div class="match"><header class="sb"><div>${APP.crest(h.id, 44)}<div class="tn">${esc(h.name)}</div></div><div><div class="sc" id="m-sc">0:0</div><div class="mn" id="m-min">0'</div></div><div>${APP.crest(a.id, 44)}<div class="tn">${esc(a.name)}</div></div></header>
-    <div class="mpad"><div class="mut sm" style="text-align:center" id="m-info">${m.fr ? 'Pripremna utakmica' : m.cup ? 'Kup BiH' : 'Premijer liga BiH'} · ${host ? esc(host.stadium) : 'neutralan teren'}</div><div class="tabs">${[['2d', '2D teren'], ['kom', 'Komentar'], ['stat', 'Statistika'], ['izm', 'Izmjene']].map(([k, n]) => `<button data-a="mtab" data-v="${k}" id="mt-${k}">${n}</button>`).join('')}</div></div>
+    <div class="mpad"><div class="mut sm" style="text-align:center" id="m-info">${m.fr ? 'Pripremna utakmica' : m.cup ? 'Kup BiH' : 'Premijer liga BiH'} · ${host ? esc(host.stadium) : 'neutralan teren'}</div><div class="tabs">${[['3d', '3D stadion'], ['2d', '2D teren'], ['kom', 'Komentar'], ['stat', 'Statistika'], ['izm', 'Izmjene']].map(([k, n]) => `<button data-a="mtab" data-v="${k}" id="mt-${k}">${n}</button>`).join('')}</div></div>
     <div class="mpad" id="m-body"></div>
     <footer class="mctl" id="m-ctl"></footer></div>`;
     body(); head();
@@ -28,11 +28,13 @@
     $('#m-min').textContent = m.done ? 'Kraj' : G.fmtMin(m, m.min);
     ['2d', 'kom', 'stat', 'izm'].forEach(k => $('#mt-' + k).className = M.tab === k ? 'on' : '');
     $('#m-ctl').innerHTML = m.done ? `<button class="pri" style="grid-column:1/-1" data-a="mend">Završi utakmicu</button>`
-      : `<button class="pri" data-a="mrun">${M.run ? 'Pauza' : m.min === 0 ? 'Početak' : 'Nastavi'}</button>${[1, 2, 4].map(x => `<button class="${M.speed === x ? 'on' : ''}" data-a="mspeed" data-v="${x}">${x}x</button>`).join('')}<button data-a="mskip">Do kraja</button>`;
+      : `<button class="pri" data-a="mrun">${M.run ? 'Pauza' : m.min === 0 ? 'Početak' : 'Nastavi'}</button>${[[.45, 'Sporo'], [.8, 'Normalno'], [1.6, 'Brzo'], [4, '4x']].map(([x, n]) => `<button class="${M.speed === x ? 'on' : ''}" data-a="mspeed" data-v="${x}">${n}</button>`).join('')}<button data-a="mskip">Do kraja</button>`;
   }
   const evLi = e => `<li class="${e.type}"><b>${G.fmtMin(M.m, e.min)}</b><span>${esc(e.text)}</span></li>`;
   function body() {
     const S = APP.S, m = M.m, b = $('#m-body');
+    if (M.tab === '3d') { if (APP.disposeStadium) APP.disposeStadium(); b.innerHTML = `<div class="m2d"><div class="m3w"><canvas id="st3d"></canvas><div id="m3ov"></div><div class="vt m3v">${[['tv', 'TV kamera'], ['zrak', 'Iz zraka'], ['gol2', 'Iza gola'], ['navijaci', 'Navijači'], ['tribina', 'Tribina']].map(([k, n]) => `<button data-a="mview" data-v="${k}">${n}</button>`).join('')}<button data-a="mnight">Dan / noć</button></div></div><ul class="evl" id="m-last"></ul></div>`;
+      ensureCols(); APP.mountStadium($('#st3d'), club(0), S); APP.stadiumMatchInit(M.cols); APP.stadiumSetNight(M.night == null ? (M.night = !m.fr) : M.night); APP.stadiumView(M.view3 || 'tv'); last(); return; }
     if (M.tab === '2d') { b.innerHTML = `<div class="m2d"><div><canvas id="pitch"></canvas></div><ul class="evl" id="m-last"></ul></div>`; sizeCanvas(); last(); }
     if (M.tab === 'kom') b.innerHTML = `<ul class="evl">${m.ev.slice().reverse().map(evLi).join('') || '<li><b></b><span class="mut">Utakmica još nije počela.</span></li>'}</ul>`;
     if (M.tab === 'stat') {
@@ -217,13 +219,13 @@
   function loop(ts) {
     if (!M) return;
     const real = Math.min(.1, (ts - (M.last || ts)) / 1000); M.last = ts;
-    const m = M.m, live = M.run && !m.done, dur = 1.55 / M.speed * (M.sc && M.sc.type === 'goal' ? 2.3 : 1);
+    const m = M.m, live = M.run && !m.done, dur = 1.55 / M.speed * (M.sc && M.sc.type === 'goal' ? 2.3 : M.sc && ['save', 'miss', 'post', 'block'].includes(M.sc.type) ? 1.5 : 1);
     if (live) {
       M.acc += real; M.phase = Math.min(1, M.acc / dur);
       update(real * Math.min(2.2, M.speed), true);
       if (M.acc >= dur) { M.acc = 0; M.phase = 0; tick(); }
     } else update(real, false);
-    if (M.tab === '2d') paint();
+    if (M.tab === '2d') paint(); else if (M.tab === '3d') paint3d();
     M.raf = requestAnimationFrame(loop);
   }
   function tick() {
@@ -240,7 +242,7 @@
     if (m.half || m.done) { m.half = false; M.run = false; M.sc = null; if (M.pendingScore) showScore(); }
     else if (M.pendingScore) setTimeout(() => { if (M) showScore(); }, 1550 / M.speed * 2.3 * .36);
     if (!M.pendingScore) head(); else { $('#m-min').textContent = m.done ? 'Kraj' : G.fmtMin(m, m.min); if (m.done || !M.run) { const sc = $('#m-sc').textContent; head(); if (M.pendingScore) $('#m-sc').textContent = sc; } }
-    M.evn = n; setTimeout(() => { if (!M) return; if (M.m.ev.length > n || M.m.done) { if (M.tab === '2d') last(); else if (M.tab !== 'izm') body(); } }, M.pendingScore ? 1550 / M.speed * 2.3 * .38 : 0);
+    M.evn = n; setTimeout(() => { if (!M) return; if (M.m.ev.length > n || M.m.done) { if (M.tab === '2d' || M.tab === '3d') last(); else if (M.tab !== 'izm') body(); } }, M.pendingScore ? 1550 / M.speed * 2.3 * .38 : 0);
     if (M.tab === 'stat' && m.min % 5 === 0) body();
   }
   function showScore() { M.pendingScore = false; const m = M.m, el = $('#m-sc'); if (!el) return; el.textContent = m.sc[0] + ':' + m.sc[1] + (m.pens ? ' (' + m.pens[0] + ':' + m.pens[1] + ')' : ''); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
@@ -253,12 +255,21 @@
     for (let y = 2; y < band - 2; y += 4) for (let x = 2; x < W; x += 4) { g.fillStyle = pal[Math.floor(Math.random() * pal.length)]; g.fillRect(x, y, 3, 3); g.fillStyle = pal[Math.floor(Math.random() * pal.length)]; g.fillRect(x, H - band + y, 3, 3); }
     return cv;
   }
-  function paint() {
-    const cv = $('#pitch'); if (!cv) return; const g = cv.getContext('2d'), W = cv.width, H = cv.height, m = M.m, S = APP.S;
-    const h = club(0), a = club(1);
+  function ensureCols() { const h = club(0), a = club(1);
     if (!M.cols) { const rgb = c => { const n = parseInt(c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }, dist = (p, q) => { const x = rgb(p), y = rgb(q); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
       const ok = c => dist(c, h.c1) > 130 && (h.pat === 'solid' || dist(c, h.c2) > 130);
       M.cols = [[h.c1, h.c2, h.pat], ok(a.c1) && (a.pat === 'solid' || dist(a.c2, h.c1) > 90) ? [a.c1, a.c2, a.pat] : ok(a.a1 || '#ffffff') ? [a.a1, a.a2, 'solid'] : ok('#f2b705') ? ['#f2b705', '#111111', 'solid'] : ['#111111', '#f2b705', 'solid']]; }
+  }
+  function paint3d() { const m = M.m, ov = $('#m3ov'); APP.stadiumMatch(M.P, M.ball, m.lu, M.t); if (!ov) return; let h = '', key = '';
+    if (M.celeb && M.t - M.celeb.t < 2.6) { key = 'g' + M.celeb.t; h = `<div class="m3g"><b>GOL!</b><span>${esc(M.celeb.who || '')}</span></div>`; if (M.pyroT !== M.celeb.t) { M.pyroT = M.celeb.t; if (M.celeb.s === 0 && APP.stadiumPyro) APP.stadiumPyro(14); } }
+    else if (M.note && M.t - M.note.t < 1.5) { key = 'n' + M.note.t; h = `<div class="m3n${M.note.big ? ' big' : ''}">${esc(M.note.txt || '')}</div>`; }
+    else if (!M.run && !m.done && m.min > 0) { key = 'p' + m.min; h = `<div class="m3n big">${m.min === 45 ? 'POLUVRIJEME' : 'PAUZA'}</div>`; }
+    else if (m.done) { key = 'k'; h = '<div class="m3n big">KRAJ UTAKMICE</div>'; }
+    if (M.ovKey !== key) { M.ovKey = key; ov.innerHTML = h; } }
+  function paint() {
+    const cv = $('#pitch'); if (!cv) return; const g = cv.getContext('2d'), W = cv.width, H = cv.height, m = M.m, S = APP.S;
+    const h = club(0), a = club(1);
+    ensureCols();
     const cols = M.cols;
     if (!M.crowd) M.crowd = crowdLayer(W, H, cols);
     const band = H * .075, px = W * .035, py = band + H * .03, pw = W - 2 * px, ph = H - 2 * py;
@@ -311,8 +322,9 @@
   }
 
   const MA = {
-    mtab(d) { M.tab = d.v; if (d.v === 'izm') M.run = false; M.sel = null; body(); head(); },
-    mrun() { M.run = !M.run; if (M.run && M.tab === 'izm') { M.tab = '2d'; body(); } if (M.run && M.m.min === 0 && !M.sc) { M.acc = 1e9; } head(); },
+    mview(d) { M.view3 = d.v; if (APP.stadiumView(d.v) === false) APP.toast('Ovaj pogled nije dostupan.'); }, mnight() { M.night = !M.night; APP.stadiumSetNight(M.night); },
+    mtab(d) { if (M.tab === '3d' && d.v !== '3d' && APP.disposeStadium) APP.disposeStadium(); M.ovKey = null; M.tab = d.v; if (d.v === 'izm') M.run = false; M.sel = null; body(); head(); },
+    mrun() { M.run = !M.run; if (M.run && M.tab === 'izm') { M.tab = (window.THREE && window.innerWidth >= 1000) ? '3d' : '2d'; body(); } if (M.run && M.m.min === 0 && !M.sc) { M.acc = 1e9; } head(); },
     mspeed(d) { M.speed = +d.v; head(); },
     mskip() { M.run = false; M.m.auto = true; M.pendingScore = false; M.sc = null; M.flight = null; let g = 0; while (!M.m.done && g++ < 200) { G.step(APP.S, M.m); M.m.half = false; } M.goals = M.m.sc[0] + M.m.sc[1]; body(); head(); },
     msel(d) { M.sel = M.sel === +d.i ? null : +d.i; body(); },

@@ -437,15 +437,16 @@
     const R0 = Math.max(dN, dS, dW, dE);
     const o = { cx: 0, cz: 0, mode: 'orbit', ang: .65, el: .42, rad: R0 * 2.6 + 60, yaw: 0, pitch: -.12, pos: [0, 0, 0], drag: false, px: 0, py: 0, auto: !window.matchMedia('(prefers-reduced-motion: reduce)').matches, night: false };
     const views = {
-      zrak() { o.mode = 'orbit'; o.cx = 0; o.cz = 0; o.el = .42; o.rad = R0 * 2.6 + 60; o.auto = true; },
+      zrak() { if (cam.fov !== 46) { cam.fov = 46; cam.updateProjectionMatrix(); } o.mode = 'orbit'; o.cx = 0; o.cz = 0; o.el = .42; o.rad = R0 * 2.6 + 60; o.auto = true; },
       trening() { if (!tcInfo) return false; o.mode = 'orbit'; o.cx = tcInfo.x; o.cz = tcInfo.z == null ? 5 : tcInfo.z; o.el = .5; o.rad = 165; o.auto = true; },
-      svlacionica() { o.mode = 'look'; o.pos = [LR.x - 6, LR.y + 1.75, LR.z + 2.5]; o.yaw = Math.PI / 2 + .5; o.pitch = -.05; },
-      ulaz() { o.mode = 'look'; o.pos = [10, 3.2, dW + 36]; o.yaw = Math.PI + .12; o.pitch = .1; },
+      svlacionica() { if (cam.fov !== 46) { cam.fov = 46; cam.updateProjectionMatrix(); } o.mode = 'look'; o.pos = [LR.x - 6, LR.y + 1.75, LR.z + 2.5]; o.yaw = Math.PI / 2 + .5; o.pitch = -.05; },
+      ulaz() { if (cam.fov !== 46) { cam.fov = 46; cam.updateProjectionMatrix(); } o.mode = 'look'; o.pos = [10, 3.2, dW + 36]; o.yaw = Math.PI + .12; o.pitch = .1; },
       navijaci() { const k = ['W', 'E', 'N', 'S'].find(q => c.sx && c.sx[q] && c.sx[q].tifo && info[q]) || ['N', 'S', 'E', 'W'].find(q => info[q]), w = info[k]; if (!w) return false; const v = { W: [0, 1], E: [0, -1], N: [-1, 0], S: [1, 0] }[k], d = Math.max(4, w.zEnd - w.depth - 16); o.mode = 'look'; o.pos = [v[0] * d, 2.6, v[1] * d]; o.yaw = Math.atan2(v[0], v[1]); o.pitch = .2; },
-      tribina() { o.mode = 'look'; const w = info.W || info.E || { z0: 40, depth: 10, top: 8 }, sg = info.W ? 1 : -1; o.pos = [6, 1.4 + (w.top - 1.4) * .8 + 2.2, sg * (w.z0 + w.depth * .8)]; o.yaw = info.W ? Math.PI : 0; o.pitch = -.34; },
-      teren() { o.mode = 'look'; o.pos = [-30, 1.75, 6]; o.yaw = Math.PI / 2; o.pitch = .1; },
-      gol() { o.mode = 'look'; o.pos = [-58, 2.4, 0]; o.yaw = Math.PI / 2; o.pitch = .04; },
-      vani() { o.mode = 'look'; o.pos = [-30, 5, outZ + (f.parking ? 60 : 40)]; o.yaw = Math.PI - .25; o.pitch = .12; }
+      tribina() { if (cam.fov !== 46) { cam.fov = 46; cam.updateProjectionMatrix(); } o.mode = 'look'; const w = info.W || info.E || { z0: 40, depth: 10, top: 8 }, sg = info.W ? 1 : -1; o.pos = [6, 1.4 + (w.top - 1.4) * .8 + 2.2, sg * (w.z0 + w.depth * .8)]; o.yaw = info.W ? Math.PI : 0; o.pitch = -.34; },
+      teren() { if (cam.fov !== 46) { cam.fov = 46; cam.updateProjectionMatrix(); } o.mode = 'look'; o.pos = [-30, 1.75, 6]; o.yaw = Math.PI / 2; o.pitch = .1; },
+      gol2() { if (cam.fov !== 46) { cam.fov = 46; cam.updateProjectionMatrix(); } o.mode = 'look'; o.pos = [-74, 13, 0]; o.yaw = Math.PI / 2; o.pitch = -.2; },
+      gol() { if (cam.fov !== 46) { cam.fov = 46; cam.updateProjectionMatrix(); } o.mode = 'look'; o.pos = [-58, 2.4, 0]; o.yaw = Math.PI / 2; o.pitch = .04; },
+      vani() { if (cam.fov !== 46) { cam.fov = 46; cam.updateProjectionMatrix(); } o.mode = 'look'; o.pos = [-30, 5, outZ + (f.parking ? 60 : 40)]; o.yaw = Math.PI - .25; o.pitch = .12; }
     };
     function setNight(n) { o.night = n && lamps.length > 0; scene.background = o.night ? skyNight : skyDay; renderer.toneMappingExposure = o.night ? 1.25 : 1.05; hemi.intensity = o.night ? .16 : .62; hemi.color.copy(lin(o.night ? 0x8fa6d6 : 0xd6e6ff)); sun.intensity = o.night ? .07 : 1.5; sun.color.copy(lin(o.night ? 0x9db4e8 : 0xfff1d6)); lamps.forEach(l => l.intensity = o.night ? 2.3 * (l.userData.p || .4) : 0); glows.forEach(g => g.material.opacity = o.night ? .95 : 0); cones.forEach(g => g.material.opacity = o.night ? .05 : 0); showL.forEach(l => l.intensity = o.night ? 4 : 0); scene.fog = new T.Fog(lin(o.night ? 0x0d1524 : 0xcfe0ec), 420, 2900); }
     { // linearni tok boja: boje materijala i svjetala iz sRGB u linearno, teksture oznacene kao sRGB
@@ -483,19 +484,35 @@
       cv.addEventListener('pointerdown', e => { dn = [e.clientX, e.clientY]; });
       cv.addEventListener('pointerup', e => { if (!dn || !APP.onStadiumPick || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 5) return; const r = cv.getBoundingClientRect(); nd.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); rc.setFromCamera(nd, cam); if (rc.ray.intersectPlane(pln, hit)) APP.onStadiumPick(Math.round(hit.x), Math.round(hit.z)); });
     }
+    { // utakmica u 3D: 22 igraca i lopta, pozicije dolaze iz toka utakmice
+      let figs = null, ball = null; const SC = 1.3;
+      const mkFig = (shirt, shorts, ph) => { const g = new T.Group(), sm = lam({ color: lin(shirt) }), hm = lam({ color: lin(shorts) }), skin = lam({ color: lin(0xd9a67e) }), sock = lam({ color: lin(shirt) });
+        const torso = new T.Mesh(new T.BoxGeometry(.5, .62, .28), sm); torso.position.y = 1.18; torso.castShadow = true; g.add(torso); const hip = new T.Mesh(new T.BoxGeometry(.5, .26, .3), hm); hip.position.y = .76; g.add(hip); const head = new T.Mesh(new T.SphereGeometry(.17, 8, 6), skin); head.position.y = 1.67; g.add(head);
+        const limb = (x, y, len, w, m1) => { const pv = new T.Group(); pv.position.set(x, y, 0); const m = new T.Mesh(new T.BoxGeometry(w, len, w), m1); m.position.y = -len / 2; m.castShadow = true; pv.add(m); g.add(pv); return pv; };
+        g.userData = { lL: limb(-.14, .66, .66, .17, sock), lR: limb(.14, .66, .66, .17, sock), aL: limb(-.33, 1.45, .55, .12, skin), aR: limb(.33, 1.45, .55, .12, skin), ph }; g.scale.setScalar(SC); scene.add(g); return g; };
+      st.matchInit = cols => { if (figs) return; figs = [[], []]; for (let s2 = 0; s2 < 2; s2++) for (let i = 0; i < 11; i++) figs[s2][i] = mkFig(i === 0 ? (s2 ? '#f2e205' : '#39d353') : cols[s2][0], i === 0 ? '#111111' : (cols[s2][2] === 'solid' ? cols[s2][0] : cols[s2][1]), Math.random() * 6);
+        ball = new T.Mesh(new T.SphereGeometry(.3, 12, 10), lam({ color: lin(0xffffff) })); ball.castShadow = true; scene.add(ball); };
+      st.matchUpdate = (P, bl, lu, tt) => { if (!figs) return; for (let s2 = 0; s2 < 2; s2++) for (let i = 0; i < 11; i++) { const p = P[s2][i], g = figs[s2][i]; g.visible = !!lu[s2][i]; if (!g.visible) continue; g.position.set((p.x - 50) * 1.05, 0, (p.y - 50) * .68); g.rotation.y = Math.PI / 2 - (p.face || 0); const sp = Math.min(1, Math.hypot(p.vx || 0, p.vy || 0) / 7), u = g.userData, a = Math.sin(tt * (7 + sp * 6) + u.ph) * sp * 1.05; u.lL.rotation.x = a; u.lR.rotation.x = -a; u.aL.rotation.x = -a * .8; u.aR.rotation.x = a * .8; g.position.y = Math.abs(Math.sin(tt * (7 + sp * 6) + u.ph)) * .07 * sp; }
+        ball.position.set((bl.x - 50) * 1.05, .3 + Math.min(14, (bl.h || 0) * .55), (bl.y - 50) * .68); ball.rotation.x += .2; o.bx = ball.position.x; o.bz = ball.position.z; };
+      const w = info.W || info.E, sg = info.W ? 1 : -1; views.tv = () => { if (!w) return false; o.mode = 'tv'; o.tvz = sg * (w.z0 + w.depth * .78); o.tvy = Math.max(15, 1.4 + (w.top - 1.4) * .78 + 9); o.tvx = o.bx || 0; cam.fov = 40; cam.updateProjectionMatrix(); };
+    }
     st.keep = () => { if (APP._keep) APP._keep.o = { ang: o.ang, el: o.el, rad: o.rad, yaw: o.yaw, pitch: o.pitch, auto: o.auto }; };
     if (window.ResizeObserver) { st.ro = new ResizeObserver(size); st.ro.observe(cv); }
     (function frame() {
       if (ST !== st) return;
       const tt = performance.now() / 1000; for (const fn of anim) fn(tt);
-      if (o.mode === 'orbit') { if (o.auto) o.ang += .003; cam.position.set(o.cx + Math.sin(o.ang) * Math.cos(o.el) * o.rad, Math.sin(o.el) * o.rad, o.cz + Math.cos(o.ang) * Math.cos(o.el) * o.rad); cam.lookAt(o.cx, 5, o.cz); }
+      if (o.mode === 'tv') { o.tvx += ((o.bx || 0) - o.tvx) * .045; cam.position.set(o.tvx * .45, o.tvy, o.tvz); cam.lookAt(o.tvx * .8, 0, (o.bz || 0) * .3 - Math.sign(o.tvz) * 4); }
+      else if (o.mode === 'orbit') { if (o.auto) o.ang += .003; cam.position.set(o.cx + Math.sin(o.ang) * Math.cos(o.el) * o.rad, Math.sin(o.el) * o.rad, o.cz + Math.cos(o.ang) * Math.cos(o.el) * o.rad); cam.lookAt(o.cx, 5, o.cz); }
       else { if (o.drift && !o.drag) o.yaw += o.drift; cam.position.set(o.pos[0], o.pos[1], o.pos[2]); cam.lookAt(o.pos[0] + Math.sin(o.yaw) * Math.cos(o.pitch) * 10, o.pos[1] + Math.sin(o.pitch) * 10, o.pos[2] + Math.cos(o.yaw) * Math.cos(o.pitch) * 10); }
       renderer.render(scene, cam); st.raf = requestAnimationFrame(frame);
     })();
   }
   // svaki klub ima svoje sjeme: okolina je razlicita od stadiona do stadiona, a ista pri svakom otvaranju
   APP.mountStadium = (cv, c, S) => { const mr = Math.random; let a = 2166136261; for (const ch of String((c && c.id) || 'x') + 'bih') { a ^= ch.charCodeAt(0); a = Math.imul(a, 16777619); } a >>>= 0; Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; try { return mount(cv, c, S); } finally { Math.random = mr; } }; APP.disposeStadium = dispose;
-  APP.stadiumView = v => { if (ST && ST.views[v]) { const r = ST.views[v](); if (r !== false && APP._keep) { APP._keep.v = v; APP._keep.o = null; } return r; } };
+  APP.stadiumView = v => { if (ST && ST.views[v]) { const r = ST.views[v](); if (r !== false && APP._keep && v !== 'tv') { APP._keep.v = v; APP._keep.o = null; } return r; } };
+  APP.stadiumMatchInit = cols => { if (ST && ST.matchInit) ST.matchInit(cols); };
+  APP.stadiumMatch = (P, b, lu, t) => { if (ST && ST.matchUpdate) ST.matchUpdate(P, b, lu, t); };
+  APP.stadiumSetNight = n => { if (ST && ST.canNight) ST.setNight(!!n); };
   APP.stadiumAuto = () => ST ? ST.auto.slice() : [];
   APP.stadiumDrift = v => { if (ST) ST.o.drift = v || 0; };
   APP.stadiumPyro = d => ST && ST.pyro ? ST.pyro(d) : false;
