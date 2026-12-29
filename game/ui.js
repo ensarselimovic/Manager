@@ -144,7 +144,7 @@
     return `<aside class="side ${UI.drawer ? 'open' : ''}"><div class="club">${crest(c.id, 44)}<div><b>${esc(c.name)}</b><span>${esc(S.mgr.name)} · ${seasonTxt()}</span></div></div>
     <nav class="sgn">${MENU.map(([g, it]) => [g, it.filter(([k]) => ADMIN || (k !== 'editor' && k !== 'builder'))]).map(([g, items]) => { const act = k => UI.view === k || (k === 'myclub' && UI.view === 'club' && UI.club === S.user), open = items.some(([k]) => act(k)) || (UI.view === 'club' && g === 'Takmičenja' && UI.club !== S.user), gi = { Klub: 'myclub', Tim: 'squad', Transferi: 'trans', 'Takmičenja': 'cup', Igra: 'assets' }[g] || 'home', bd = g === 'Transferi' && S.offers.length ? `<span class="bdg">${S.offers.length}</span>` : '';
       return `<button class="sg ${open ? 'on' : ''}" data-a="nav" data-v="${items[0][0]}">${ic(gi, 24)}<b>${g}</b>${bd}</button>${open && items.length > 1 ? `<div class="sgi">${items.map(([k, n]) => `<button class="${act(k) ? 'on' : ''}" data-a="nav" data-v="${k}">${n}</button>`).join('')}</div>` : ''}`; }).join('')}</nav>
-    <div class="sgf"><button data-a="mainMenu">${ic('home', 18)}Glavni meni</button>${DESK ? `<button data-a="quitGame">${ic('quit', 18)}Izađi</button>` : ''}</div></aside>${UI.drawer ? '<div class="shade" data-a="drawer"></div>' : ''}`;
+    <div class="sgf"><button data-a="mainMenu">${ic('home', 18)}Meni</button><button data-a="snd">Zvuk: ${SND.on ? 'da' : 'ne'}</button>${DESK ? `<button data-a="quitGame">${ic('quit', 18)}Izađi</button>` : ''}</div></aside>${UI.drawer ? '<div class="shade" data-a="drawer"></div>' : ''}`;
   }
   function topBar() {
     const c = me(), f = G.userFixture(S), wk = S.cal[S.week], v = Math.round(S.board.conf), tb = G.tableSorted(S), pos = tb.findIndex(r => r.id === c.id) + 1;
@@ -435,7 +435,7 @@
     if (S.sacked) { app.innerHTML = sackedView() + modalHtml(); return; }
     if (S.intro) { app.innerHTML = introView() + modalHtml(); return; }
     if (!VIEWS[UI.view]) UI.view = 'home';
-    app.innerHTML = sideBar() + '<div class="wrap">' + topBar() + '<main class="' + (UI.anim ? 'scr' : '') + '">' + VIEWS[UI.view]() + '</main></div>' + navBar() + modalHtml(); UI.anim = false;
+    app.innerHTML = sideBar() + '<div class="wrap">' + topBar() + '<main class="' + (UI.anim ? 'scr' : '') + '">' + VIEWS[UI.view]() + '</main></div>' + navBar() + '<div class="keys"><span><b>Space</b>Nastavi</span><span><b>Esc</b>Nazad</span></div>' + modalHtml(); UI.anim = false;
     window.APP.onStadiumPick = null; if ((UI.view === 'builder' || UI.view === 'editor') && !ADMIN) UI.view = 'home';
     if (UI.view === 'stadium' && window.APP.mountStadium) window.APP.mountStadium($('#st3d'), me(), S);
     if (UI.view === 'builder' && window.APP.mountStadium) { const bc = S.clubs[UI.edClub || S.user]; window.APP.mountStadium($('#st3d'), bc, S);
@@ -450,6 +450,10 @@
   const bobj = () => { const c = S.clubs[UI.edClub || S.user]; return c.scen && c.scen.objs && UI.bsel != null ? c.scen.objs[UI.bsel] : null; };
   // uvoz paketa slika i baze; fill = dodaj samo ono cega jos nema (automatski uvoz ne gazi rucno ubacene slike)
   function importPack(p, fill) { let n = 0; if (!p || p.pack !== 'premijer-manager-bih') return -1; if (p.db && p.db.clubs) { for (const id in p.db.clubs) if (!fill || !DB.clubs[id]) DB.clubs[id] = p.db.clubs[id]; Store.set('db', clone(DB)); PRE = null; if (S) applyDB(S, false); } for (const k in (p.images || {})) { if (typeof p.images[k] === 'string' && p.images[k].startsWith('data:image/') && (!fill || !IMG[k])) { IMG[k] = p.images[k]; Store.set('img:' + k, p.images[k]); n++; } } return n; }
+  // kratki zvukovi interfejsa (klik i prelazak misem), mogu se iskljuciti
+  const SND = { on: true, ctx: null, last: null, play(f, d, v) { if (!this.on) return; try { const c = this.ctx || (this.ctx = new (window.AudioContext || window.webkitAudioContext)()), o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(v || .05, c.currentTime); g.gain.exponentialRampToValueAtTime(.0001, c.currentTime + d); o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + d); } catch (e) { } } };
+  document.addEventListener('click', e => { if (e.target.closest('button,[data-a],.tbtn2,.t2l')) SND.play(640, .08, .05); }, true);
+  document.addEventListener('mouseover', e => { const t = e.target.closest('.t2i,.sg,.hub>*'); if (t && t !== SND.last) { SND.last = t; SND.play(960, .04, .018); } });
   const tgt = () => UI.view === 'builder' ? S.clubs[UI.edClub || S.user] : me();
   const done = r => { if (r && r.msg) toast(r.msg); save(); render(); };
 
@@ -483,6 +487,7 @@
     bundo() { const c = S.clubs[UI.edClub || S.user]; if (c.scen && c.scen.objs) c.scen.objs.pop(); UI.bsel = null; flush(); render(); }, bclear() { const c = S.clubs[UI.edClub || S.user]; if (c.scen) c.scen.objs = []; UI.bsel = null; flush(); render(); }, bauto(d) { const c = S.clubs[UI.edClub || S.user]; (c.scen || (c.scen = {})).auto = d.v === '1'; flush(); render(); }, corner(d) { done(G.buildCorner(S, d.v)); },
     newgame(d) { S = applyDB(G.newGame(d.id), true); SLOT = 's' + Date.now(); PRE = null; UI.club = null; UI.club3d = false; UI.view = 'home'; UI.modal = null; UI.step = 1; save(); render(); window.scrollTo(0, 0); },
     backStart() { clearTimeout(saveT); if (SLOT) { Store.del('save:' + SLOT); SAVES = SAVES.filter(x => x.id !== SLOT); Store.set('saves', clone(SAVES)); } S = null; SLOT = null; UI.pickClub = true; render(); },
+    snd() { SND.on = !SND.on; Store.set('snd', SND.on ? 1 : 0); render(); },
     mainMenu() { flush(); S = null; SLOT = null; PRE = null; UI.drawer = false; UI.pickClub = false; UI.ts = ''; UI.modal = null; UI.club = null; render(); window.scrollTo(0, 0); },
     ts(d) { UI.ts = d.v; UI.delAsk = null; render(); },
     loadSlot(d) { Store.get('save:' + d.v).then(sv => { if (!sv || !sv.clubs) { SAVES = SAVES.filter(x => x.id !== d.v); Store.set('saves', clone(SAVES)); toast('Ova karijera se ne može učitati.'); return render(); } try { S = applyDB(G.migrate(sv), false); } catch (e) { S = null; return toast('Ova karijera se ne može učitati.'); } SLOT = d.v; PRE = null; UI.ts = ''; UI.view = 'home'; UI.club = null; render(); window.scrollTo(0, 0); }); },
@@ -566,7 +571,7 @@
     SAVES = ((await Store.get('saves')) || []).filter(x => x && x.id); const d0 = await Store.get('db'); if (d0 && d0.clubs) DB = d0; ADMIN = !!(await Store.get('admin'));
     const s = await Store.get('save'); // stari format s jednom igrom: prebaci u prvu karijeru
     if (s && s.clubs && s.players) { try { const g = G.migrate(s), id = 's' + Date.now(), c = g.clubs[g.user]; Store.set('save:' + id, clone(g)); SAVES.unshift({ id, cid: g.user, club: c.name, mgr: (g.mgr && g.mgr.name) || '', season: g.season, t: Date.now() }); Store.set('saves', clone(SAVES)); Store.del('save'); } catch (e) { } }
-    SAVES.sort((a, b) => b.t - a.t);
+    SAVES.sort((a, b) => b.t - a.t); { const sv = await Store.get('snd'); if (sv === 0) SND.on = false; }
     try { const q = new URLSearchParams(location.search), pu = q.get('pack'), ps = q.get('ps'); if (pu && ps && (await Store.get('packStamp')) !== ps) { const x = new XMLHttpRequest(); x.open('GET', pu); x.onload = () => { let p; try { p = JSON.parse(x.responseText); } catch (e) { p = null; } const n = importPack(p, true); if (n >= 0) { Store.set('packStamp', ps); if (n > 0) { PRE = null; render(); toast('Automatski uvezeno slika: ' + n + '.'); } } }; x.send(); } } catch (e) { }
     render();
   })();
