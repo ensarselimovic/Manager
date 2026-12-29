@@ -1,7 +1,7 @@
 {
   "name": "premijer-manager-bih",
   "productName": "Premijer manager BiH",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Fudbalska menadzerska igra za Premijer ligu BiH",
   "main": "main.js",
   "author": "Ensar",
@@ -10,7 +10,7 @@
   "scripts": {
     "app": "node build-app.js",
     "start": "node build-app.js && electron .",
-    "dist": "node build-app.js && electron-packager . \"Premijer manager BiH\" --platform=win32 --arch=x64 --out=dist --overwrite --ignore=\"^/dist\" --ignore=\"^/game\" --ignore=\"^/.github\" --ignore=\"^/build-app.js\" --ignore=\"^/node_modules\""
+    "dist": "node build-app.js && electron-packager . \"Premijer manager BiH\" --platform=win32 --arch=x64 --out=dist --overwrite --ignore=\"^/dist\" --ignore=\"^/game\" --ignore=\"^/.github\" --ignore=\"^/build-app.js\" --ignore=\"^/game-content.json\" --ignore=\"^/node_modules\""
   },
   "devDependencies": {
     "@electron/packager": "20.3.1",

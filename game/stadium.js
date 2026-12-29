@@ -2,7 +2,7 @@
 (function () {
   const G = window.G, APP = window.APP;
   let ST = null;
-  function dispose() {
+  function dispose() { if (ST && ST.keep) ST.keep();
     if (!ST) return; cancelAnimationFrame(ST.raf); ST.ro && ST.ro.disconnect(); ST.renderer.dispose();
     ST.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); } }); ST = null;
   }
@@ -11,9 +11,10 @@
     const T = window.THREE; if (!T || !cv) return fail(cv);
     let renderer; try { renderer = new T.WebGLRenderer({ canvas: cv, antialias: true }); } catch (e) { return fail(cv); }
     const small = Math.min(window.innerWidth, 900) < 700;
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-    const scene = new T.Scene(), cam = new T.PerspectiveCamera(46, 1, .5, 3000);
-    const tex = (w, h, fn, rx, ry) => { const cn = document.createElement('canvas'); cn.width = w; cn.height = h; fn(cn.getContext('2d'), w, h); const t = new T.CanvasTexture(cn); if (rx) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry || 1); } t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; };
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+    const lin = h => new T.Color(h).convertSRGBToLinear();
+    const scene = new T.Scene(), cam = new T.PerspectiveCamera(46, 1, .5, 6000);
+    const tex = (w, h, fn, rx, ry) => { const cn = document.createElement('canvas'); cn.width = w; cn.height = h; fn(cn.getContext('2d'), w, h); const t = new T.CanvasTexture(cn); t.encoding = T.sRGBEncoding; if (rx) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry || 1); } t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t; };
     const noise = (g, w, h, n, a) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${Math.random() * a})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } };
     const lam = (o) => new T.MeshLambertMaterial(o);
     const f = c.fac, off = c.track ? 15 : 0, c1 = c.c1, c2 = c.c2, sc1 = (c.seat && c.seat[0]) || c1, sc2 = (c.seat && c.seat[1]) || c2, roofOn = c.roof || {}, scen = c.scen || {};
@@ -28,13 +29,17 @@
       const m = new T.Mesh(g, material); m.receiveShadow = true; (parent || scene).add(m); return m;
     }
     // nebo i svjetlo
-    const skyTex = night => tex(16, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); if (night) { gr.addColorStop(0, '#05080f'); gr.addColorStop(1, '#1a2740'); } else { gr.addColorStop(0, '#4f8fd0'); gr.addColorStop(.6, '#a9cdea'); gr.addColorStop(1, '#e6eef2'); } g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+    const skyTex = night => tex(16, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); if (night) { gr.addColorStop(0, '#05080f'); gr.addColorStop(1, '#1a2740'); } else { gr.addColorStop(0, '#2f6fbf'); gr.addColorStop(.5, '#7fb2e2'); gr.addColorStop(.82, '#c9dfee'); gr.addColorStop(1, '#dfe9ee'); } g.fillStyle = gr; g.fillRect(0, 0, w, h); });
     const skyDay = skyTex(false), skyNight = skyTex(true);
-    const hemi = new T.HemisphereLight(0xffffff, 0x4d5a45, .75); scene.add(hemi);
-    const sun = new T.DirectionalLight(0xfff4e0, .85); sun.position.set(160, 230, 110); sun.castShadow = true; sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
+    const hemi = new T.HemisphereLight(0xd6e6ff, 0x6a6450, .62); scene.add(hemi);
+    const sun = new T.DirectionalLight(0xfff1d6, 1.5); sun.position.set(210, 200, 130); sun.castShadow = true; sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
     Object.assign(sun.shadow.camera, { left: -190, right: 190, top: 190, bottom: -190, near: 10, far: 700 }); sun.shadow.bias = -.0006; scene.add(sun);
     // okolina
-    flat(2400, 2400, lam({ map: tex(256, 256, (g, w, h) => { g.fillStyle = '#6f8562'; g.fillRect(0, 0, w, h); noise(g, w, h, 2500, .12); }, 60, 60) }), 0, -.3, 0);
+    flat(9000, 9000, lam({ map: tex(512, 512, (g, w, h) => { g.fillStyle = '#5f7a4f'; g.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '70,96,52' : '118,134,84'},${.1 + Math.random() * .16})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 20 + Math.random() * 60, 12 + Math.random() * 34, Math.random() * 3, 0, 7); g.fill(); } noise(g, w, h, 6000, .1); }, 110, 110) }), 0, -.3, 0);
+    { // brda na horizontu: dva sloja grebena oko doline
+      const ridge = (R, hMax, col, seed) => { const n = 96, pos = [], idx = []; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, hh = hMax * (.45 + .3 * Math.sin(a * 3 + seed) + .18 * Math.sin(a * 7 + seed * 2.3) + .1 * Math.sin(a * 13 + seed * .7)); pos.push(Math.cos(a) * R, -2, Math.sin(a) * R, Math.cos(a) * (R + 260), Math.max(20, hh), Math.sin(a) * (R + 260), Math.cos(a) * (R + 700), -2, Math.sin(a) * (R + 700)); if (i < n) { const b = i * 3; idx.push(b, b + 3, b + 1, b + 1, b + 3, b + 4, b + 1, b + 4, b + 2, b + 2, b + 4, b + 5); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new T.Mesh(g, lam({ color: col, side: T.DoubleSide })); scene.add(m); };
+      ridge(1250, 230, 0x4d6b47, 1.3); ridge(1900, 420, 0x5f7f78, 4.1);
+    }
     const asph = lam({ map: tex(256, 256, (g, w, h) => { g.fillStyle = '#55595c'; g.fillRect(0, 0, w, h); noise(g, w, h, 3000, .1); }, 12, 12) });
     // teren
     const PW = 2048, PH = 1326, sx = PW / 105, lvl = Math.min(3, f.trava);
@@ -373,7 +378,12 @@
       gol() { o.mode = 'look'; o.pos = [-58, 2.4, 0]; o.yaw = Math.PI / 2; o.pitch = .04; },
       vani() { o.mode = 'look'; o.pos = [-30, 5, outZ + (f.parking ? 60 : 40)]; o.yaw = Math.PI - .25; o.pitch = .12; }
     };
-    function setNight(n) { o.night = n && lamps.length > 0; scene.background = o.night ? skyNight : skyDay; hemi.intensity = o.night ? .1 : .75; hemi.color.set(o.night ? 0x8fa6d6 : 0xffffff); sun.intensity = o.night ? .05 : .85; sun.color.set(o.night ? 0x9db4e8 : 0xfff4e0); lamps.forEach(l => l.intensity = o.night ? 1.55 * (l.userData.p || .4) : 0); glows.forEach(g => g.material.opacity = o.night ? .95 : 0); cones.forEach(g => g.material.opacity = o.night ? .045 : 0); showL.forEach(l => l.intensity = o.night ? 3 : 0); scene.fog = new T.Fog(o.night ? 0x0d1524 : 0xcfe0ec, 500, 1500); }
+    function setNight(n) { o.night = n && lamps.length > 0; scene.background = o.night ? skyNight : skyDay; renderer.toneMappingExposure = o.night ? 1.25 : 1.05; hemi.intensity = o.night ? .16 : .62; hemi.color.copy(lin(o.night ? 0x8fa6d6 : 0xd6e6ff)); sun.intensity = o.night ? .07 : 1.5; sun.color.copy(lin(o.night ? 0x9db4e8 : 0xfff1d6)); lamps.forEach(l => l.intensity = o.night ? 2.3 * (l.userData.p || .4) : 0); glows.forEach(g => g.material.opacity = o.night ? .95 : 0); cones.forEach(g => g.material.opacity = o.night ? .05 : 0); showL.forEach(l => l.intensity = o.night ? 4 : 0); scene.fog = new T.Fog(lin(o.night ? 0x0d1524 : 0xcfe0ec), 420, 2900); }
+    { // linearni tok boja: boje materijala i svjetala iz sRGB u linearno, teksture oznacene kao sRGB
+      const seen = new Set(); scene.traverse(ob => { if (ob.isLight) { ob.color.convertSRGBToLinear(); if (ob.groundColor) ob.groundColor.convertSRGBToLinear(); return; }
+        if (ob.instanceColor) { const a = ob.instanceColor.array; for (let i = 0; i < a.length; i++) a[i] = Math.pow(a[i], 2.2); ob.instanceColor.needsUpdate = true; }
+        const ms = ob.material ? (Array.isArray(ob.material) ? ob.material : [ob.material]) : []; ms.forEach(m => { if (seen.has(m)) return; seen.add(m); if (m.color) m.color.convertSRGBToLinear(); if (m.emissive) m.emissive.convertSRGBToLinear(); if (m.map && m.map.encoding !== T.sRGBEncoding) { m.map.encoding = T.sRGBEncoding; m.map.needsUpdate = true; } }); });
+    }
     setNight(false);
     function size() { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
     size();
@@ -382,6 +392,8 @@
     cv.addEventListener('pointerup', () => o.drag = false); cv.addEventListener('pointercancel', () => o.drag = false);
     cv.addEventListener('wheel', e => { e.preventDefault(); if (o.mode === 'orbit') o.rad = Math.max(60, Math.min(700, o.rad + e.deltaY * .2)); else { cam.fov = Math.max(20, Math.min(75, cam.fov + e.deltaY * .03)); cam.updateProjectionMatrix(); } }, { passive: false });
     const st = { renderer, scene, raf: 0, views, setNight, o, canNight: lamps.length > 0 }; ST = st;
+    if (APP._keep && APP._keep.id === c.id && !cv.classList.contains('bg3d')) { const kp = APP._keep; if (kp.night) setNight(true); const okv = !kp.v || (views[kp.v] && views[kp.v]() !== false); if (okv && kp.o) Object.assign(o, kp.o); } else APP._keep = { id: c.id };
+    st.keep = () => { if (APP._keep) APP._keep.o = { ang: o.ang, el: o.el, rad: o.rad, yaw: o.yaw, pitch: o.pitch, auto: o.auto }; };
     if (window.ResizeObserver) { st.ro = new ResizeObserver(size); st.ro.observe(cv); }
     (function frame() {
       if (ST !== st) return;
@@ -392,6 +404,6 @@
     })();
   }
   APP.mountStadium = mount; APP.disposeStadium = dispose;
-  APP.stadiumView = v => { if (ST && ST.views[v]) return ST.views[v](); };
-  APP.stadiumNight = () => { if (!ST) return false; if (!ST.canNight) return null; ST.setNight(!ST.o.night); return ST.o.night; };
+  APP.stadiumView = v => { if (ST && ST.views[v]) { const r = ST.views[v](); if (r !== false && APP._keep) { APP._keep.v = v; APP._keep.o = null; } return r; } };
+  APP.stadiumNight = () => { if (!ST) return false; if (!ST.canNight) return null; ST.setNight(!ST.o.night); if (APP._keep) APP._keep.night = ST.o.night; return ST.o.night; };
 })();

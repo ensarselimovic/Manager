@@ -10,6 +10,10 @@ Fudbalska menadžerska igra za Premijer ligu BiH. Privatni projekat.
 
 Svaki push na `main` pokreće GitHub Actions, koji gradi Windows verziju i objavljuje je pod **Releases** kao `PremijerManagerBiH-win64.zip`. Raspakuj i pokreni `Premijer manager BiH.exe`. Sačuvana igra i slike ostaju jer se čuvaju u korisničkom profilu.
 
+## Automatsko ažuriranje
+
+Od builda 3 igra pri pokretanju sama provjeri zadnje izdanje i skine novi sadržaj (`game-content.json`, oko 300 KB) u korisnički profil. Novi .exe treba skinuti samo kad se mijenja omotač (`main.js`, `updater.js`) ili verzija Electrona. Pokretanje s `--no-update` preskače provjeru.
+
 ## Lokalno
 
     npm install

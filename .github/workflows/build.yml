@@ -31,4 +31,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="build-${{ github.run_number }}"
-          gh release create "$TAG" PremijerManagerBiH-win64.zip --title "Build ${{ github.run_number }}" --notes "Automatski build iz commita ${{ github.sha }}" --latest
+          gh release create "$TAG" PremijerManagerBiH-win64.zip game-content.json --title "Build ${{ github.run_number }}" --notes "Automatski build iz commita ${{ github.sha }}" --latest

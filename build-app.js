@@ -17,5 +17,12 @@ html = html.replace(/<link rel="preconnect"[^>]*>\r?\n/g, '').replace(/<link hre
 if (/googleapis|cdnjs/.test(html)) throw new Error('index.html jos uvijek trazi internet');
 const ver = require('./package.json').version + (process.env.BUILD_NO ? '.' + process.env.BUILD_NO : '');
 html = html.replace(/\(verzija [^)]*\)/, '(verzija ' + ver + ')');
+html = html.replace('<div id="intro"', '<script>window.BUILD=' + JSON.stringify(ver) + '</script>\n<div id="intro"');
+if (!html.includes('window.BUILD=')) throw new Error('nije upisana verzija');
 fs.writeFileSync(path.join(out, 'index.html'), html);
+const build = +(process.env.BUILD_NO || 0);
+fs.writeFileSync(path.join(out, 'meta.json'), JSON.stringify({ build, ver }));
+// sadrzaj igre kao jedna datoteka: aplikacija je sama skine pri pokretanju, bez novog .exe
+const files = {}; for (const f of fs.readdirSync(out)) if (/\.(js|html)$/.test(f) && f !== 'three.min.js') files[f] = fs.readFileSync(path.join(out, f), 'utf8');
+fs.writeFileSync(path.join(__dirname, 'game-content.json'), JSON.stringify({ build, ver, shell: 2, files }));
 console.log('app/ spreman, verzija ' + ver);
