@@ -18,24 +18,25 @@
   function draw() {
     const m = M.m, h = club(0), a = club(1), host = m.neutral ? null : h;
     $('#app').innerHTML = `<div class="match"><header class="sb"><div>${APP.crest(h.id, 44)}<div class="tn">${esc(h.name)}</div></div><div><div class="sc" id="m-sc">0:0</div><div class="mn" id="m-min">0'</div></div><div>${APP.crest(a.id, 44)}<div class="tn">${esc(a.name)}</div></div></header>
-    <div class="mpad"><div class="mut sm" style="text-align:center" id="m-info">${m.fr ? 'Pripremna utakmica' : m.cup ? 'Kup BiH' : 'Premijer liga BiH'} · ${host ? esc(host.stadium) : 'neutralan teren'}</div><div class="tabs">${[['3d', '3D stadion'], ['2d', '2D teren'], ['kom', 'Komentar'], ['stat', 'Statistika'], ['izm', 'Izmjene']].map(([k, n]) => `<button data-a="mtab" data-v="${k}" id="mt-${k}">${n}</button>`).join('')}</div></div>
+    <div class="mpad"><div class="mut sm" style="text-align:center" id="m-info">${m.fr ? 'Pripremna utakmica' : m.cup ? 'Kup BiH' : 'Premijer liga BiH'} · ${host ? esc(host.stadium) : 'neutralan teren'}</div><div class="tabs">${[[HAS3D ? '3d' : '2d', 'Utakmica'], ['stat', 'Statistika'], ['kom', 'Komentar'], ['izm', 'Izmjene']].map(([k, n]) => `<button data-a="mtab" data-v="${k}" id="mt-${k === '2d' ? '3d' : k}">${n}</button>`).join('')}</div></div>
     <div class="mpad" id="m-body"></div>
     <footer class="mctl" id="m-ctl"></footer></div>`;
     body(); head();
   }
+  const HAS3D = !!(window.THREE && window.innerWidth >= 1000), SPEEDS = [[.45, 'sporo'], [.8, 'normalno'], [1.6, 'brzo'], [4, 'vrlo brzo']], CAMS = [['tv', 'TV'], ['tv2', 'taktička'], ['gol2', 'iza gola'], ['navijaci', 'navijači'], ['zrak', 'iz zraka'], ['2d', '2D']];
   function head() {
     const m = M.m;
     $('#m-sc').textContent = m.sc[0] + ':' + m.sc[1] + (m.pens ? ' (' + m.pens[0] + ':' + m.pens[1] + ')' : '');
     $('#m-min').textContent = m.done ? 'Kraj' : G.fmtMin(m, m.min);
-    ['2d', 'kom', 'stat', 'izm'].forEach(k => $('#mt-' + k).className = M.tab === k ? 'on' : '');
+    ['3d', 'kom', 'stat', 'izm'].forEach(k => { const el = $('#mt-' + k); if (el) el.className = (M.tab === k || (k === '3d' && M.tab === '2d')) ? 'on' : ''; });
     if (M.intro) { $('#m-ctl').innerHTML = `<button class="pri" style="grid-column:1/-1" data-a="mintro">Preskoči uvod</button>`; return; }
     $('#m-ctl').innerHTML = m.done ? `<button class="pri" style="grid-column:1/-1" data-a="mend">Završi utakmicu</button>`
-      : `<button class="pri" data-a="mrun">${M.run ? 'Pauza' : m.min === 0 ? 'Početak' : 'Nastavi'}</button>${[[.45, 'Sporo'], [.8, 'Normalno'], [1.6, 'Brzo'], [4, '4x']].map(([x, n]) => `<button class="${M.speed === x ? 'on' : ''}" data-a="mspeed" data-v="${x}">${n}</button>`).join('')}<button data-a="mskip">Do kraja</button>`;
+      : `<button class="pri" data-a="mrun">${M.run ? 'Pauza' : m.min === 0 ? 'Početak' : 'Nastavi'}</button><button data-a="mspeedc">Brzina: ${(SPEEDS.find(x => x[0] === M.speed) || SPEEDS[1])[1]}</button>${HAS3D ? `<button data-a="mcamc">Kamera: ${M.tab === '2d' ? '2D' : (CAMS.find(x => x[0] === (M.view3 || 'tv')) || CAMS[0])[1]}</button>` : ''}<button data-a="mskip">Do kraja</button>`;
   }
   const evLi = e => `<li class="${e.type}"><b>${G.fmtMin(M.m, e.min)}</b><span>${esc(e.text)}</span></li>`;
   function body() {
     const S = APP.S, m = M.m, b = $('#m-body');
-    if (M.tab === '3d') { if (APP.disposeStadium) APP.disposeStadium(); b.innerHTML = `<div class="m2d"><div class="m3w"><canvas id="st3d"></canvas><div id="m3tag"></div><div id="m3ov"></div><div class="vt m3v">${[['tv', 'TV kamera'], ['tv2', 'Taktička'], ['zrak', 'Iz zraka'], ['gol2', 'Iza gola'], ['navijaci', 'Navijači'], ['tribina', 'Tribina']].map(([k, n]) => `<button data-a="mview" data-v="${k}">${n}</button>`).join('')}<button data-a="mnight">Dan / noć</button></div></div><ul class="evl" id="m-last"></ul></div>`;
+    if (M.tab === '3d') { if (APP.disposeStadium) APP.disposeStadium(); b.innerHTML = `<div class="m2d"><div class="m3w"><canvas id="st3d"></canvas><div id="m3tag"></div><div id="m3ov"></div></div><ul class="evl" id="m-last"></ul></div>`;
       ensureCols(); APP.mountStadium($('#st3d'), club(0), S); APP.stadiumMatchInit(M.cols); APP.stadiumSetNight(M.night == null ? (M.night = !m.fr) : M.night); APP.stadiumView(M.view3 || 'tv'); last(); return; }
     if (M.tab === '2d') { b.innerHTML = `<div class="m2d"><div><canvas id="pitch"></canvas></div><ul class="evl" id="m-last"></ul></div>`; sizeCanvas(); last(); }
     if (M.tab === 'kom') b.innerHTML = `<ul class="evl">${m.ev.slice().reverse().map(evLi).join('') || '<li><b></b><span class="mut">Utakmica još nije počela.</span></li>'}</ul>`;
@@ -346,6 +347,8 @@
   const MA = {
     mview(d) { M.view3 = d.v; if (APP.stadiumView(d.v) === false) APP.toast('Ovaj pogled nije dostupan.'); }, mnight() { M.night = !M.night; APP.stadiumSetNight(M.night); },
     mintro() { endIntro(false); },
+    mspeedc() { const i = SPEEDS.findIndex(x => x[0] === M.speed); M.speed = SPEEDS[(i + 1) % SPEEDS.length][0]; head(); },
+    mcamc() { let i = CAMS.findIndex(x => x[0] === (M.tab === '2d' ? '2d' : (M.view3 || 'tv'))); const k = CAMS[(i + 1) % CAMS.length][0]; if (k === '2d') return MA.mtab({ v: '2d' }); M.view3 = k; if (M.tab !== '3d') MA.mtab({ v: '3d' }); else if (APP.stadiumView(k) === false) return MA.mcamc(); head(); },
     mtab(d) { if (M.intro) endIntro(false); if (M.tab === '3d' && d.v !== '3d' && APP.disposeStadium) APP.disposeStadium(); M.ovKey = null; M.tab = d.v; if (d.v === 'izm') M.run = false; M.sel = null; body(); head(); },
     mrun() { M.run = !M.run; if (M.run && M.tab === 'izm') { M.tab = (window.THREE && window.innerWidth >= 1000) ? '3d' : '2d'; body(); } if (M.run && M.m.min === 0 && !M.sc) { M.acc = 1e9; } head(); },
     mspeed(d) { M.speed = +d.v; head(); },
@@ -357,5 +360,6 @@
       G.playWeek(S, m); APP.UI.rd = null; APP.UI.view = 'home'; APP.UI.drawer = false; APP.UI.modal = { t: 'results', wk }; APP.save(); APP.render(); window.scrollTo(0, 0);
     }
   };
+  document.addEventListener('keydown', e => { if (!M || e.target.matches('input,textarea,select')) return; if (e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (M.intro) endIntro(false); else if (!M.m.done) MA.mrun(); } else if (e.key === 'c' || e.key === 'C') MA.mcamc(); else if (e.key === '+' || e.key === '=') MA.mspeedc(); }, true);
   APP.MA = MA; APP.startMatch = startMatch; APP.matchRefresh = () => { if (M) body(); };
 })();

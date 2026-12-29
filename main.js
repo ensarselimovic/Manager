@@ -3,6 +3,7 @@
 const { app, BrowserWindow, Menu, net } = require('electron');
 const path = require('path');
 const updater = require('./updater');
+app.commandLine.appendSwitch('force_high_performance_gpu'); // na laptopima s dvije graficke koristi jacu
 async function create() {
   const win = new BrowserWindow({ width: 1600, height: 900, minWidth: 1000, minHeight: 640, backgroundColor: '#07101d', autoHideMenuBar: true, show: false, fullscreen: true, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
   Menu.setApplicationMenu(null);

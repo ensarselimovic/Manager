@@ -15,7 +15,7 @@
   function fail(cv) { if (cv) cv.replaceWith(Object.assign(document.createElement('p'), { className: 'mut', textContent: '3D prikaz nije dostupan na ovom uređaju.' })); }
   function mount(cv, c, S) {
     const T = window.THREE; if (!T || !cv) return fail(cv);
-    let renderer; try { renderer = new T.WebGLRenderer({ canvas: cv, antialias: true }); } catch (e) { return fail(cv); }
+    let renderer; try { renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); } catch (e) { return fail(cv); }
     const small = Math.min(window.innerWidth, 900) < 700;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
     const lin = h => new T.Color(h).convertSRGBToLinear();
@@ -493,6 +493,7 @@
       if (fanSide && bans.length) { const w = info[fanSide], v = sv[fanSide], face = Math.atan2(-v[0], -v[1]), at = (d, al) => [v[0] * d + (v[0] ? 0 : al), v[1] * d + (v[1] ? 0 : al)], fy = (c.sx && c.sx[fanSide] && c.sx[fanSide].fence) ? 1.4 + .75 : .72;
         // glavni transparent na ogradi ispred tribine
         const bw = Math.min(w.len * .46, 44), m0 = new T.Mesh(new T.PlaneGeometry(bw, 1.35), lam({ map: banTex(bans[0], 0), side: T.DoubleSide })), p0 = at(w.z0 - .42, 0); m0.position.set(p0[0], fy, p0[1]); m0.rotation.y = face; scene.add(m0);
+        { const fi = APP.IMG && APP.IMG['fan:' + c.id]; if (fi) { const im = new Image(); im.onload = () => { if (ST !== st && ST) return; const fh = 9, fw = Math.min(16, fh * im.width / im.height), ft = tex(512, Math.max(64, Math.round(512 * im.height / im.width)), (g, tw, th) => g.drawImage(im, 0, 0, tw, th)); ft.encoding = T.sRGBEncoding; const kk = .55, d = w.z0 + w.depth * kk, y = 1.4 + (w.top - 1.4) * kk + 6.5, p = at(d, 0), fm = new T.Mesh(new T.PlaneGeometry(fw, fh), new T.MeshLambertMaterial({ map: ft, side: T.DoubleSide, transparent: true })); fm.position.set(p[0], y, p[1]); fm.rotation.y = face; scene.add(fm); [-fw / 2, fw / 2].forEach(x => { const pl = new T.Mesh(new T.BoxGeometry(.14, fh + 4, .14), new T.MeshLambertMaterial({ color: 0xd9d3c4 })); pl.position.set(p[0] + Math.cos(face) * x, y - 2, p[1] - Math.sin(face) * x); scene.add(pl); }); }; im.src = fi; } }
         bans.slice(1, 3).forEach((t, i) => { const m = new T.Mesh(new T.PlaneGeometry(bw * .42, 1.2), lam({ map: banTex(t, i + 1), side: T.DoubleSide })), p = at(w.z0 - .42, (i ? 1 : -1) * (bw * .5 + bw * .25 + 1.5)); m.position.set(p[0], fy, p[1]); m.rotation.y = face; scene.add(m); });
         // transparenti koje navijaci drze na motkama, lagano se njisu
         bans.slice(0, 4).forEach((t, i) => { const kk = .3 + (i % 2) * .28, al = (i - 1.5) * Math.min(18, w.len * .2), d = w.z0 + w.depth * kk, y = 1.4 + (w.top - 1.4) * kk + 5.2, p = at(d - 1.2, al), g3 = new T.Group(), wd = 11; g3.position.set(p[0], y, p[1]); g3.rotation.y = face;
@@ -523,7 +524,7 @@
         const ms = ob.material ? (Array.isArray(ob.material) ? ob.material : [ob.material]) : []; ms.forEach(m => { if (seen.has(m)) return; seen.add(m); if (m.color) m.color.convertSRGBToLinear(); if (m.emissive) m.emissive.convertSRGBToLinear(); if (m.map && m.map.encoding !== T.sRGBEncoding) { m.map.encoding = T.sRGBEncoding; m.map.needsUpdate = true; } }); });
     }
     setNight(false);
-    function size() { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    function size() { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1) * (o.dprK || 1)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
     size();
     cv.addEventListener('pointerdown', e => { o.drag = true; o.auto = false; o.px = e.clientX; o.py = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch (x) { } });
     cv.addEventListener('pointermove', e => { if (!o.drag) return; const dx = e.clientX - o.px, dy = e.clientY - o.py; o.px = e.clientX; o.py = e.clientY; if (o.mode === 'orbit') { o.ang -= dx * .008; o.el = Math.max(.08, Math.min(1.35, o.el + dy * .006)); } else { o.yaw -= dx * .006; o.pitch = Math.max(-1.2, Math.min(1.2, o.pitch + dy * .005)); } });
@@ -562,15 +563,17 @@
         ball = new T.Mesh(new T.SphereGeometry(.42, 14, 10), lam({ color: lin(0xffffff), emissive: lin(0x444444) })); ball.castShadow = true; scene.add(ball); };
       // pravi 3D model igraca s animacijama (idle, hod, trk); ako se ne ucita, ostaju jednostavne figure
       let rig = null, crew = null, lastT = 0; const MS = 1.5;
+      const blobG = new T.CircleGeometry(.5, 18), blobM = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .34, depthWrite: false });
       const regCache = new WeakMap(), SKIN = ['#f1c9a5', '#e6b98c', '#d9a074', '#b97a4e', '#8d5a34', '#f4d5b8'], HAIR = ['#17140f', '#2e2015', '#4a321d', '#7a5a30', '#23201d', '#b08d57'];
       const regions = mesh => { const geo = mesh.geometry; if (regCache.has(geo)) return regCache.get(geo); const pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, bones = mesh.skeleton.bones, n = pos.count, reg = new Uint8Array(n), xs = new Float32Array(n); geo.computeBoundingBox(); const bb = geo.boundingBox, hY = bb.max.y - bb.min.y, zc = (bb.max.z + bb.min.z) / 2, wX = bb.max.x - bb.min.x;
         for (let k = 0; k < n; k++) { let b = 0, bw = -1; const ws = [sw.getX(k), sw.getY(k), sw.getZ(k), sw.getW(k)], is = [si.getX(k), si.getY(k), si.getZ(k), si.getW(k)]; for (let c2 = 0; c2 < 4; c2++) if (ws[c2] > bw) { bw = ws[c2]; b = is[c2]; } const nm = (bones[b] && bones[b].name) || '', fy = (pos.getY(k) - bb.min.y) / hY, z = pos.getZ(k); xs[k] = (pos.getX(k) - bb.min.x) / wX;
           reg[k] = /Hand|ForeArm/.test(nm) ? 0 : /Shoulder|Arm/.test(nm) ? 6 : /Spine/.test(nm) ? 1 : /Hips/.test(nm) ? 2 : /UpLeg/.test(nm) ? (fy > .37 ? 2 : 0) : /Foot|Toe/.test(nm) ? 4 : /Leg/.test(nm) ? (fy > .245 ? 0 : 3) : /Head/.test(nm) ? ((fy > .952 || (fy > .9 && z < zc - hY * .012)) ? 5 : 0) : 0; }
         const r = { reg, xs }; regCache.set(geo, r); return r; };
       const mkRig = (g, clips, kit) => { const m = T.SkeletonUtils.clone(g.scene), skin = lin(kit.skin || SKIN[Math.floor(Math.random() * SKIN.length)]), hair = lin(kit.hair || HAIR[Math.floor(Math.random() * HAIR.length)]), c1k = lin(kit.shirt), c2k = lin(kit.shirt2 || kit.shirt), sh = lin(kit.shorts), so = lin(kit.socks), bo = lin(kit.boots || '#141518');
-        m.traverse(x => { if (!x.isSkinnedMesh) return; x.castShadow = true; x.frustumCulled = false; const rg = regions(x), geo = x.geometry.clone(), n = rg.reg.length, col = new Float32Array(n * 3);
+        m.traverse(x => { if (!x.isSkinnedMesh) return; x.castShadow = false; x.frustumCulled = false; const rg = regions(x), geo = x.geometry.clone(), n = rg.reg.length, col = new Float32Array(n * 3);
           for (let k = 0; k < n; k++) { const r = rg.reg[k]; let c = skin; if (r === 1) c = kit.pat === 'stripes' ? (Math.floor(rg.xs[k] * 46) % 2 ? c2k : c1k) : kit.pat === 'halves' ? (rg.xs[k] > .5 ? c2k : c1k) : c1k; else if (r === 6) c = c1k; else if (r === 2) c = sh; else if (r === 3) c = so; else if (r === 4) c = bo; else if (r === 5) c = hair; col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b; }
           geo.setAttribute('color', new T.BufferAttribute(col, 3)); x.geometry = geo; const mt = x.material.clone(); mt.skinning = true; mt.vertexColors = true; mt.color.setRGB(1, 1, 1); mt.roughness = .86; mt.metalness = 0; x.material = mt; });
+        { const bs = new T.Mesh(blobG, blobM); bs.rotation.x = -Math.PI / 2; bs.position.y = .03; bs.renderOrder = 1; m.add(bs); }
         m.scale.setScalar(MS); scene.add(m); const mx = new T.AnimationMixer(m), ac = { idle: mx.clipAction(clips.idle), walk: mx.clipAction(clips.walk), run: mx.clipAction(clips.run) }; Object.values(ac).forEach(a => { a.play(); a.setEffectiveWeight(0); }); ac.idle.setEffectiveWeight(1); mx.update(Math.random() * 2); return { m, mx, ac, w: [1, 0, 0] }; };
       const pose = (r, v, dt) => { const tg = v < .6 ? [1, 0, 0] : v < 4 ? [0, 1, 0] : [0, Math.max(0, 1 - (v - 4) / 3), Math.min(1, (v - 4) / 3)]; for (let k = 0; k < 3; k++) r.w[k] += (tg[k] - r.w[k]) * Math.min(1, dt * 7); r.ac.idle.setEffectiveWeight(r.w[0]); r.ac.walk.setEffectiveWeight(r.w[1]); r.ac.run.setEffectiveWeight(r.w[2]); r.mx.update(dt * (.8 + Math.min(1.2, v / 6))); };
       const upgrade = (g, cols) => { if (ST !== st || !figs) return; const clips = {}; g.animations.forEach(a => clips[a.name] = a); if (!clips.idle || !clips.walk || !clips.run) return; const rg = [[], []];
@@ -591,9 +594,12 @@
     st.fov = f => { if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); } };
     st.keep = () => { if (APP._keep) APP._keep.o = { ang: o.ang, el: o.el, rad: o.rad, yaw: o.yaw, pitch: o.pitch, auto: o.auto }; };
     if (window.ResizeObserver) { st.ro = new ResizeObserver(size); st.ro.observe(cv); }
+    let fN = 0, fAcc = 0, fLast = 0; o.dprK = APP._dprK || 1; size();
     (function frame() {
       if (ST !== st) return;
       const tt = performance.now() / 1000; for (const fn of anim) fn(tt);
+      // prilagodljiva rezolucija: ako prikaz padne ispod oko 40 slika u sekundi, smanji rezoluciju umjesto da animacije zapinju
+      { const d = tt - fLast; fLast = tt; if (d > 0 && d < 1) { fAcc += d; if (++fN >= 40) { const avg = fAcc / fN; fN = 0; fAcc = 0; if (avg > .026 && o.dprK > .55) { o.dprK = Math.max(.55, o.dprK - .15); APP._dprK = o.dprK; size(); } } } }
       if (o.mode === 'tv') { if (Math.abs(cam.fov - (o.tvf || 36)) > .05) { cam.fov += ((o.tvf || 36) - cam.fov) * .06; cam.updateProjectionMatrix(); } o.tvx += ((o.bx || 0) - o.tvx) * .045; cam.position.set(o.tvx * (o.tvk || .6), o.tvy, o.tvz); cam.lookAt(o.tvx * (o.tvk > .3 ? .95 : .2), 0, (o.tvk > .3 ? (o.bz || 0) * .45 : 0) - Math.sign(o.tvz) * (o.tvk > .3 ? 2 : 6)); }
       else if (o.mode === 'orbit') { if (o.auto) o.ang += .003; cam.position.set(o.cx + Math.sin(o.ang) * Math.cos(o.el) * o.rad, Math.sin(o.el) * o.rad, o.cz + Math.cos(o.ang) * Math.cos(o.el) * o.rad); cam.lookAt(o.cx, 5, o.cz); }
       else { if (o.drift && !o.drag) o.yaw += o.drift; cam.position.set(o.pos[0], o.pos[1], o.pos[2]); cam.lookAt(o.pos[0] + Math.sin(o.yaw) * Math.cos(o.pitch) * 10, o.pos[1] + Math.sin(o.pitch) * 10, o.pos[2] + Math.cos(o.yaw) * Math.cos(o.pitch) * 10); }
