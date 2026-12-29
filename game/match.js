@@ -267,7 +267,7 @@
   const I_T1 = 8.5, I_T2 = 14.5, I_T3 = 19;
   function introStep(dt) { const I = M.intro, S = APP.S, m = M.m; I.t += dt; M.t += dt; const t = I.t, LY = 63, sm = u => u * u * (3 - 2 * u), cl = u => Math.max(0, Math.min(1, u));
     for (let s = 0; s < 2; s++) for (let i = 0; i < 11; i++) { const p = M.P[s][i], sg = s ? 1 : -1, lx = 50 + sg * (2.4 + i * 2.15), sx = 50 + sg * 1.3, sy = 101 + i * 1.25, b = base(s, i); let x, y;
-      if (t < I_T2) { const u = cl((t - i * .22) / (I_T1 - 2.6)); y = sy + (LY - sy) * sm(cl(u / .72)); x = sx + (lx - sx) * sm(cl((u - .5) / .5)); }
+      if (t < I_T2) { const u = cl((t - i * .1) / (I_T1 - 1)); y = sy + (LY - sy) * sm(cl(u / .72)); x = sx + (lx - sx) * sm(cl((u - .5) / .5)); }
       else { const u = sm(cl((t - I_T2 - i * .05) / (I_T3 - I_T2 - .8))); x = lx + (b.x - lx) * u; y = LY + (b.y - LY) * u; }
       const vx = (x - p.x) / Math.max(dt, .001) * 1.05, vy = (y - p.y) / Math.max(dt, .001) * .68, v = Math.hypot(vx, vy); p.vx = I.t <= dt ? 0 : vx; p.vy = I.t <= dt ? 0 : vy; p.x = x; p.y = y; p.face = v > .5 ? Math.atan2(vy, vx) : (t < I_T2 ? Math.PI / 2 : (s ? Math.PI : 0)); }
     M.ball.x = 50; M.ball.y = 50; M.ball.h = 0;
