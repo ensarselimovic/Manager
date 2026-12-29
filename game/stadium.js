@@ -87,6 +87,8 @@
     });
     const facTex = tex(256, 256, (g, w, h) => { g.fillStyle = '#c9ccc6'; g.fillRect(0, 0, w, h); noise(g, w, h, 1500, .06); g.fillStyle = c1; g.fillRect(0, h - 26, w, 14); for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) { g.fillStyle = '#39485a'; g.fillRect(i * 64 + 12, 30 + r * 62, 40, 34); g.fillStyle = 'rgba(190,220,240,.35)'; g.fillRect(i * 64 + 12, 30 + r * 62, 40, 10); } g.fillStyle = '#2a2f35'; g.fillRect(100, h - 60, 56, 60); });
     const fill = S ? Math.min(1, G.demand(S, c) / Math.max(1, G.capOf(c))) : .5;
+    const fenceMat = hi => new T.MeshBasicMaterial({ map: tex(64, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = hi ? 'rgba(60,70,80,.95)' : 'rgba(235,238,240,.98)'; g.lineWidth = hi ? 3 : 7; if (hi) { for (let i = 0; i <= w; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); } } else { g.strokeRect(0, 4, w, h - 8); g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke(); } }, 1, 1), transparent: true, side: T.DoubleSide, alphaTest: .2 });
+    const fenceH = [0, 1.15, 3.4];
     const crowdCols = [sc1, c1 === sc1 ? c2 : c1, '#e9e3d6', '#2b3138', '#c9a27c', '#7c5a43', '#b33', '#335'].map(x => new T.Color(x));
     const totalSeats = Math.max(1, G.capOf(c)), maxCrowd = small ? 1800 : 3600, info = {};
     const anim = [], lamps = [], showL = [], glows = [], cones = [];
@@ -193,6 +195,7 @@
       if (side === 'W' && f.press) { const pb = new T.Mesh(new T.BoxGeometry(14 + f.press * 9, 3.4, 3.2), new T.MeshLambertMaterial({ color: 0x9fc6dd, transparent: true, opacity: .8 })); pb.position.set(0, top + 3.9, zEnd - .2); grp.add(pb); box(15 + f.press * 9, .3, 3.6, lam({ color: 0x2b3138 }), 0, top + 5.7, zEnd - .2, grp); }
       if (side === 'W') { box(5 + f.svlacionice * 2.5, 2.6, 5, lam({ color: 0x1d2228 }), 0, 1.3, z0 - 2.2, grp); if (f.svlacionice) box(7 + f.svlacionice * 2.5, .25, 5.4, lam({ color: c1 }), 0, 2.75, z0 - 2.2, grp); }
       if (side === 'N' && f.semafor && o.main !== false) { box(18, 8, 1.2, lam({ color: 0x111418 }), 0, top + 8.5, zEnd + .8, grp, true); box(1, top + 5, 1, lam({ color: 0x7d858c }), -6, (top + 5) / 2, zEnd + 1.6, grp); box(1, top + 5, 1, lam({ color: 0x7d858c }), 6, (top + 5) / 2, zEnd + 1.6, grp); const scr = new T.Mesh(new T.PlaneGeometry(16.6, 6.8), new T.MeshBasicMaterial({ map: tex(512, 210, (g, w, h) => { g.fillStyle = '#0b1220'; g.fillRect(0, 0, w, h); g.fillStyle = '#f6c21c'; g.textAlign = 'center'; g.font = '700 46px Barlow Condensed, Arial Narrow, sans-serif'; g.fillText(c.name.toUpperCase().slice(0, 20), w / 2, 60, 480); g.fillStyle = '#fff'; g.font = '700 96px Barlow Condensed, Arial Narrow, sans-serif'; g.fillText('0 : 0', w / 2, 160); }) })); scr.position.set(0, top + 8.5, zEnd + .15); scr.rotation.y = Math.PI; grp.add(scr); }
+      if (sx.fence && o.main !== false) { const fh = fenceH[sx.fence] || 0, fm = fenceMat(sx.fence === 2); fm.map.repeat.set(Math.round(len / (sx.fence === 2 ? 1.6 : 2.4)), sx.fence === 2 ? 2 : 1); const fp = new T.Mesh(new T.PlaneGeometry(len, fh), fm); fp.position.set(0, 1.4 + fh / 2, z0 - .25); grp.add(fp); if (sx.fence === 2) for (let i = 0; i <= Math.round(len / 8); i++) box(.18, fh, .18, lam({ color: 0x3c4650 }), -len / 2 + i * len / Math.round(len / 8), 1.4 + fh / 2, z0 - .25, grp); }
       grp.rotation.y = o.rot != null ? o.rot : { W: 0, E: Math.PI, N: -Math.PI / 2, S: Math.PI / 2 }[side];
       if (o.cx) grp.position.x = o.cx;
       scene.add(grp); if (o.main !== false) info[side] = { z0, zEnd: o.cx ? zEnd + Math.abs(o.cx) : zEnd, top, len, depth: zEnd - z0, roof: !!roofOn[side], glass: !!sx.glass };
@@ -206,7 +209,7 @@
       const sxn = key[0] === 'N' ? -1 : 1, szn = key[1] === 'W' ? 1 : -1, cx = sxn * B.len / 2 * 0 + sxn * A.len / 2, cz = szn * B.len / 2, r0 = Math.max(2, A.z0 - B.len / 2), n = 6;
       const sm = (() => { const t = seatTex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = T.RepeatWrapping; return t; })();
       const P = (a, r, y) => [cx + sxn * Math.sin(a) * r, y, cz + szn * Math.cos(a) * r];
-      const roofBoth = A.roof && B.roof, rmat = new T.MeshLambertMaterial({ color: 0x565c63, side: T.DoubleSide });
+      const cxo = (c.cx && c.cx[key]) || {}, roofBoth = cxo.roof == null ? (A.roof && B.roof) : !!cxo.roof, cfm = cxo.fence ? fenceMat(cxo.fence === 2) : null, cfh = fenceH[cxo.fence || 0], rmat = new T.MeshLambertMaterial({ color: 0x565c63, side: T.DoubleSide });
       for (let i = 0; i < n; i++) {
         const a0 = i / n * Math.PI / 2, a1 = (i + 1) / n * Math.PI / 2, f0 = i / n, f1 = (i + 1) / n, L = (f, p, q) => p + (q - p) * f;
         const d0 = L(f0, A.depth, B.depth), d1 = L(f1, A.depth, B.depth), h0 = L(f0, A.top, B.top), h1 = L(f1, A.top, B.top), arc = (r0 + (d0 + d1) / 4) * (Math.PI / 2 / n);
@@ -215,6 +218,7 @@
         quad([P(a0, r0, 0), P(a1, r0, 0), P(a1, r0, 1.4), P(a0, r0, 1.4)], conc, 1, 1);
         const bw = quad([P(a0, r0 + d0 + 1.4, 0), P(a1, r0 + d1 + 1.4, 0), P(a1, r0 + d1 + 1.4, h1 + 2.2), P(a0, r0 + d0 + 1.4, h0 + 2.2)], conc, 2, 3); bw.castShadow = true;
         quad([P(a0, r0 + d0, h0), P(a1, r0 + d1, h1), P(a1, r0 + d1 + 1.4, h1 + 2.2), P(a0, r0 + d0 + 1.4, h0 + 2.2)], conc, 1, 1);
+        if (cfm) { const fq = quad([P(a0, r0 - .25, 1.4), P(a1, r0 - .25, 1.4), P(a1, r0 - .25, 1.4 + cfh), P(a0, r0 - .25, 1.4 + cfh)], cfm, 3, cxo.fence === 2 ? 2 : 1); fq.receiveShadow = false; }
         if (roofBoth) { const rq = quad([P(a0, r0 + d0 + 2, h0 + 7), P(a1, r0 + d1 + 2, h1 + 7), P(a1, r0 + d1 * .12, h1 + 10.2), P(a0, r0 + d0 * .12, h0 + 10.2)], rmat, 1, 1); rq.castShadow = true; }
       }
     });
@@ -254,9 +258,25 @@
     (scen.blocks || '').split('').forEach(k => { const v = sideVec[k]; if (v) zones.push(p => { const d = p[0] * v[0] + p[1] * v[1], a = Math.abs(p[0] * v[1] + p[1] * v[0]); return d > ext[k] + 10 && d < ext[k] + 70 && a < 110; }); });
     zones.push(p => p[1] > dW && p[1] < dW + 90 && Math.abs(p[0]) < 130);
     const free = (x, z) => !zones.some(fn => fn([x, z]));
-    { const hn = small ? 40 : 90, hb = new T.InstancedMesh(new T.BoxGeometry(9, 6, 8), lam({ color: 0xe6e0d2 }), hn), hr = new T.InstancedMesh(new T.ConeGeometry(7.4, 4, 4), lam({ color: 0xa8523a }), hn), hd = new T.Object3D(); const R1 = Math.max(dN, dS, dW, dE) + 90;
-      for (let i = 0; i < hn; i++) { let a, r, x, z, t = 0; do { a = Math.random() * Math.PI * 2; r = R1 + Math.random() * 320; x = Math.cos(a) * r; z = Math.sin(a) * r; } while (!free(x, z) && ++t < 30); if (t >= 30) { x = 5000; z = 5000; } hd.position.set(x, 3, z); hd.rotation.y = Math.random() * Math.PI; hd.updateMatrix(); hb.setMatrixAt(i, hd.matrix); hd.position.y = 8; hd.rotation.y += Math.PI / 4; hd.updateMatrix(); hr.setMatrixAt(i, hd.matrix); }
+    const autoOn = scen.auto !== false;
+    { const hn = !autoOn ? 1 : small ? 40 : 90, hb = new T.InstancedMesh(new T.BoxGeometry(9, 6, 8), lam({ color: 0xe6e0d2 }), hn), hr = new T.InstancedMesh(new T.ConeGeometry(7.4, 4, 4), lam({ color: 0xa8523a }), hn), hd = new T.Object3D(); const R1 = Math.max(dN, dS, dW, dE) + 90;
+      for (let i = 0; i < hn; i++) { let a, r, x, z, t = 0; do { a = Math.random() * Math.PI * 2; r = R1 + Math.random() * 320; x = Math.cos(a) * r; z = Math.sin(a) * r; } while (!free(x, z) && ++t < 30); if (t >= 30 || !autoOn) { x = 5000; z = 5000; } hd.position.set(x, 3, z); hd.rotation.y = Math.random() * Math.PI; hd.updateMatrix(); hb.setMatrixAt(i, hd.matrix); hd.position.y = 8; hd.rotation.y += Math.PI / 4; hd.updateMatrix(); hr.setMatrixAt(i, hd.matrix); }
       hb.castShadow = true; scene.add(hb); scene.add(hr); }
+    { // objekti koje je postavio urednik stadiona
+      const glowT = tex(64, 64, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+      const roadT = tex(256, 64, (g, w, h) => { g.fillStyle = '#3f4347'; g.fillRect(0, 0, w, h); noise(g, w, h, 900, .08); g.fillStyle = '#e9e6d8'; g.fillRect(0, 2, w, 2); g.fillRect(0, h - 4, w, 2); g.fillStyle = '#e8c62c'; for (let i = 0; i < 4; i++) g.fillRect(i * 64 + 12, h / 2 - 1.5, 36, 3); });
+      const lotT = tex(256, 128, (g, w, h) => { g.fillStyle = '#4b4f53'; g.fillRect(0, 0, w, h); noise(g, w, h, 900, .08); g.strokeStyle = '#e9e6d8'; g.lineWidth = 2; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, 44); g.moveTo(i * 32, h - 44); g.lineTo(i * 32, h); g.stroke(); } });
+      const carCols = ['#c62828', '#1565c0', '#f5f5f5', '#212121', '#f9a825', '#2e7d32', '#9e9e9e'];
+      (scen.objs || []).forEach((ob, oi) => { const sc = ob.s || 1, g2 = new T.Group(); g2.position.set(ob.x, 0, ob.z); g2.rotation.y = ob.r || 0; g2.userData.obj = oi;
+        if (ob.t === 'blok') { const hh = 36 * sc, m = new T.Mesh(new T.BoxGeometry(22, hh, 15), [0, 1, 2, 3, 4, 5].map(j => j === 2 ? lam({ color: 0x8d8f8b }) : lam({ map: winTex }))); m.position.y = hh / 2; m.castShadow = true; g2.add(m); }
+        else if (ob.t === 'kuca') { box(9 * sc, 6 * sc, 8 * sc, lam({ color: 0xe6e0d2 }), 0, 3 * sc, 0, g2, true); const rf = new T.Mesh(new T.ConeGeometry(7.4 * sc, 4 * sc, 4), lam({ color: 0xa8523a })); rf.position.y = 8 * sc; rf.rotation.y = Math.PI / 4; rf.castShadow = true; g2.add(rf); }
+        else if (ob.t === 'drvo') { const tr = new T.Mesh(new T.CylinderGeometry(.5 * sc, .7 * sc, 5 * sc, 7), lam({ color: 0x5a4632 })); tr.position.y = 2.5 * sc; g2.add(tr); const cr = new T.Mesh(new T.SphereGeometry(4.2 * sc, 9, 7), lam({ color: 0x2f6b3a })); cr.position.y = 8 * sc; cr.scale.y = 1.15; cr.castShadow = true; g2.add(cr); }
+        else if (ob.t === 'brdo') { const hl = new T.Mesh(new T.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), lam({ color: 0x5f7d55 })); hl.scale.set(70 * sc, 30 * sc, 55 * sc); hl.receiveShadow = true; g2.add(hl); }
+        else if (ob.t === 'lampa') { const pl = new T.Mesh(new T.CylinderGeometry(.16, .24, 9, 6), lam({ color: 0x3d4248 })); pl.position.y = 4.5; pl.castShadow = true; g2.add(pl); box(2.6, .3, .8, new T.MeshBasicMaterial({ color: 0xfff1c2 }), 1, 9, 0, g2); const sp = new T.Sprite(new T.SpriteMaterial({ map: glowT, color: 0xffe2a0, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false })); sp.scale.set(16, 16, 1); sp.position.set(1, 8.6, 0); g2.add(sp); glows.push(sp); const pool = new T.Mesh(new T.CircleGeometry(9, 20), new T.MeshBasicMaterial({ map: glowT, color: 0xffd98a, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false })); pool.rotation.x = -Math.PI / 2; pool.position.set(1, .12, 0); g2.add(pool); cones.push({ material: { set opacity(v) { pool.material.opacity = v ? .5 : 0; } } }); }
+        else if (ob.t === 'cesta') { const L = 90 * sc, t = roadT.clone(); t.needsUpdate = true; t.wrapS = T.RepeatWrapping; t.repeat.set(Math.round(L / 22), 1); const rd = new T.Mesh(new T.PlaneGeometry(L, 10), lam({ map: t })); rd.rotation.x = -Math.PI / 2; rd.position.y = .06; rd.receiveShadow = true; g2.add(rd); }
+        else if (ob.t === 'parking') { const lt = new T.Mesh(new T.PlaneGeometry(52 * sc, 26 * sc), lam({ map: lotT })); lt.rotation.x = -Math.PI / 2; lt.position.y = .07; lt.receiveShadow = true; g2.add(lt); for (let i = 0; i < 8; i++) for (const sd of [-1, 1]) { if ((i * 7 + oi * 3 + (sd > 0 ? 1 : 0)) % 4 === 0) continue; const car = mkCar(carCols[(i * 3 + oi + (sd > 0 ? 2 : 0)) % carCols.length]); car.position.set((-22.5 + i * 6.5) * sc, 0, sd * 8.6 * sc); car.rotation.y = sd * Math.PI / 2; g2.add(car); } }
+        scene.add(g2); });
+    }
     // parking, kiosci, shop, drvece, ulica
     const outZ = dW + 10;
     if (f.parking) {
@@ -346,6 +366,8 @@
     { // ljudi oko stadiona
       const nP = Math.round((small ? 50 : 170) * (.4 + fill)); for (let q = 0; q < nP; q++) { const r = Math.random(); if (r < .6) P3(-70 + Math.random() * 140, dW + 3.5 + Math.random() * 15); else if (r < .8) P3(-200 + Math.random() * 400, roadZ + (Math.random() < .5 ? -9.5 : 9.5) + (Math.random() - .5) * 3); else P3((Math.random() < .5 ? -1 : 1) * (Math.max(dN, dS) + 4 + Math.random() * 9), -dE + Math.random() * (dW + dE)); }
       const body = new T.InstancedMesh(new T.BoxGeometry(.5, 1.05, .32), new T.MeshLambertMaterial({ color: 0xffffff }), people.length), legs = new T.InstancedMesh(new T.BoxGeometry(.42, .8, .28), lam({ color: 0x2b3138 }), people.length), head = new T.InstancedMesh(new T.SphereGeometry(.2, 6, 5), new T.MeshLambertMaterial({ color: 0xffffff }), people.length), d4 = new T.Object3D();
+      const wk = people.map(p => ({ x: p[0], z: p[1], a: Math.random() * 6.28, ph: Math.random() * 6.28, sp: .5 + Math.random() * .7, rg: Math.random() < .7 ? 3 + Math.random() * 9 : 0 })), nW = Math.min(wk.length, small ? 40 : 160);
+      anim.push(tt => { for (let i = 0; i < nW; i++) { const w = wk[i]; if (!w.rg) continue; const sn = Math.sin(tt * w.sp * .35 + w.ph), cs = Math.cos(tt * w.sp * .35 + w.ph), x = w.x + Math.cos(w.a) * sn * w.rg, z = w.z + Math.sin(w.a) * sn * w.rg, bob = Math.abs(Math.sin(tt * w.sp * 5 + w.ph)) * .09; d4.rotation.y = -w.a + (cs < 0 ? Math.PI : 0) + Math.PI / 2; d4.position.set(x, .4, z); d4.updateMatrix(); legs.setMatrixAt(i, d4.matrix); d4.position.y = 1.3 + bob; d4.updateMatrix(); body.setMatrixAt(i, d4.matrix); d4.position.y = 2.02 + bob; d4.updateMatrix(); head.setMatrixAt(i, d4.matrix); } legs.instanceMatrix.needsUpdate = true; body.instanceMatrix.needsUpdate = true; head.instanceMatrix.needsUpdate = true; });
       people.forEach((p, i) => { d4.rotation.y = Math.random() * 6.28; d4.position.set(p[0], .4, p[1]); d4.updateMatrix(); legs.setMatrixAt(i, d4.matrix); d4.position.y = 1.3; d4.updateMatrix(); body.setMatrixAt(i, d4.matrix); d4.position.y = 2.02; d4.updateMatrix(); head.setMatrixAt(i, d4.matrix); body.setColorAt(i, crowdCols[Math.random() < .45 ? 0 : Math.floor(Math.random() * crowdCols.length)]); head.setColorAt(i, skin[Math.floor(Math.random() * skin.length)]); });
       body.castShadow = true; scene.add(legs); scene.add(body); scene.add(head);
     }
@@ -354,8 +376,8 @@
       for (let i = 0; i < 7; i++) { const cl = new T.Mesh(new T.PlaneGeometry(260, 120), new T.MeshBasicMaterial({ map: ct, transparent: true, depthWrite: false, fog: false, opacity: .85, side: T.DoubleSide })); cl.rotation.x = Math.PI / 2; cl.position.set(-600 + i * 200, 230 + (i % 3) * 40, -500 + (i * 173 % 900)); scene.add(cl); const x0 = cl.position.x; anim.push(t => { cl.position.x = ((x0 + t * 6 + 900) % 1800) - 900; cl.material.opacity = o.night ? .12 : .85; }); }
     }
     if (f.show) [[1, 1, c1], [-1, 1, c2], [1, -1, c2], [-1, -1, c1]].forEach(([a, b, col], i) => { const sp = new T.SpotLight(new T.Color(col), 0, 400, .35, .6, 1); sp.position.set(a * (Math.max(dN, dS) + 2), 40, b * (Math.max(dW, dE) + 2)); scene.add(sp); scene.add(sp.target); showL.push(sp); const bm = new T.Mesh(new T.ConeGeometry(7, 60, 12, 1, true), new T.MeshBasicMaterial({ color: new T.Color(col), transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide })); bm.geometry.translate(0, -30, 0); bm.position.copy(sp.position); scene.add(bm); anim.push(t => { const tx = Math.sin(t * .9 + i * 1.6) * 40, tz = Math.cos(t * .7 + i * 2.1) * 26; sp.target.position.set(tx, 0, tz); bm.lookAt(tx, 80, tz); bm.rotateX(Math.PI); bm.material.opacity = o.night ? .13 : 0; }); });
-    const treeN = small ? 50 : 110, trunk = new T.InstancedMesh(new T.CylinderGeometry(.4, .5, 4, 6), lam({ color: 0x5a4632 }), treeN), crown = new T.InstancedMesh(new T.ConeGeometry(3.2, 9, 8), lam({ color: 0x2f6b3a }), treeN), dm = new T.Object3D();
-    for (let i = 0; i < treeN; i++) { const a = Math.random() * Math.PI * 2, r = Math.max(dN, dS, dW, dE) + 60 + Math.random() * 260; let x = Math.cos(a) * r, z = Math.sin(a) * r, tt = 0; while (!free(x, z) && ++tt < 30) { const a2 = Math.random() * Math.PI * 2; x = Math.cos(a2) * r; z = Math.sin(a2) * r; } if (tt >= 30) { x = 5000; z = 5000; } const s = .7 + Math.random() * .8; dm.scale.set(s, s, s); dm.position.set(x, 2 * s, z); dm.updateMatrix(); trunk.setMatrixAt(i, dm.matrix); dm.position.set(x, 8 * s, z); dm.updateMatrix(); crown.setMatrixAt(i, dm.matrix); crown.setColorAt(i, new T.Color().setHSL(.33 + Math.random() * .05, .4, .22 + Math.random() * .1)); }
+    const treeN = !autoOn ? 1 : small ? 50 : 110, trunk = new T.InstancedMesh(new T.CylinderGeometry(.4, .5, 4, 6), lam({ color: 0x5a4632 }), treeN), crown = new T.InstancedMesh(new T.ConeGeometry(3.2, 9, 8), lam({ color: 0x2f6b3a }), treeN), dm = new T.Object3D();
+    for (let i = 0; i < treeN; i++) { const a = Math.random() * Math.PI * 2, r = Math.max(dN, dS, dW, dE) + 60 + Math.random() * 260; let x = Math.cos(a) * r, z = Math.sin(a) * r, tt = 0; while (!free(x, z) && ++tt < 30) { const a2 = Math.random() * Math.PI * 2; x = Math.cos(a2) * r; z = Math.sin(a2) * r; } if (tt >= 30 || !autoOn) { x = 5000; z = 5000; } const s = .7 + Math.random() * .8; dm.scale.set(s, s, s); dm.position.set(x, 2 * s, z); dm.updateMatrix(); trunk.setMatrixAt(i, dm.matrix); dm.position.set(x, 8 * s, z); dm.updateMatrix(); crown.setMatrixAt(i, dm.matrix); crown.setColorAt(i, new T.Color().setHSL(.33 + Math.random() * .05, .4, .22 + Math.random() * .1)); }
     crown.castShadow = true; scene.add(trunk); scene.add(crown);
     { // redari uz teren i TV kamere
       const pts = []; for (let x = -48; x <= 48; x += 12) { pts.push([x, az + 1.6, 0]); pts.push([x, -az - 1.6, Math.PI]); } for (let z = -24; z <= 24; z += 12) { pts.push([ax + 1.6, z, Math.PI / 2]); pts.push([-ax - 1.6, z, -Math.PI / 2]); }
@@ -393,17 +415,40 @@
     cv.addEventListener('wheel', e => { e.preventDefault(); if (o.mode === 'orbit') o.rad = Math.max(60, Math.min(700, o.rad + e.deltaY * .2)); else { cam.fov = Math.max(20, Math.min(75, cam.fov + e.deltaY * .03)); cam.updateProjectionMatrix(); } }, { passive: false });
     const st = { renderer, scene, raf: 0, views, setNight, o, canNight: lamps.length > 0 }; ST = st;
     if (APP._keep && APP._keep.id === c.id && !cv.classList.contains('bg3d')) { const kp = APP._keep; if (kp.night) setNight(true); const okv = !kp.v || (views[kp.v] && views[kp.v]() !== false); if (okv && kp.o) Object.assign(o, kp.o); } else APP._keep = { id: c.id };
+    { // bakljada: baklje, dim i crveni odsjaj na navijackoj tribini, traje oko pola minute
+      const gT = tex(64, 64, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.3, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+      const sT = tex(64, 64, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,255,255,.75)'); gr.addColorStop(.6, 'rgba(255,255,255,.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+      st.pyro = dur => { if (st.pyroOn) return true; const ks = ['W', 'E', 'N', 'S'].filter(q => c.sx && c.sx[q] && c.sx[q].tifo && info[q]), sides = ks.length ? ks : [['N', 'S', 'E', 'W'].find(q => info[q])].filter(Boolean); if (!sides.length) return false;
+        st.pyroOn = true; const t0 = performance.now() / 1000, D = dur || 28, fl = [], sm = [], grp = new T.Group(); scene.add(grp);
+        sides.forEach(k => { const w = info[k], v = { W: [0, 1], E: [0, -1], N: [-1, 0], S: [1, 0] }[k], n = small ? 9 : 18;
+          for (let i = 0; i < n; i++) { const al = (Math.random() - .5) * w.len * .82, kk = .12 + Math.random() * .7, d = w.z0 + w.depth * kk, y = 1.4 + (w.top - 1.4) * kk + 1.9, px = v[0] * d + (v[0] ? 0 : al), pz = v[1] * d + (v[1] ? 0 : al);
+            const hot = Math.random() < .25, f1 = new T.Sprite(new T.SpriteMaterial({ map: gT, color: lin(hot ? 0xffd9a0 : 0xff2a12), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, fog: false })); f1.position.set(px, y, pz); f1.userData = { ph: Math.random() * 9, s: 5 + Math.random() * 3, t: Math.random() * 3 }; grp.add(f1); fl.push(f1);
+            for (let j = 0; j < 3; j++) { const s1 = new T.Sprite(new T.SpriteMaterial({ map: sT, color: lin(hot ? 0xd9d2cc : 0xc9584a), transparent: true, opacity: 0, depthWrite: false })); s1.userData = { x: px, y, z: pz, ph: j / 3 + Math.random() * .2, dx: (Math.random() - .5) * 3, t: f1.userData.t }; grp.add(s1); sm.push(s1); } }
+          const pl = new T.PointLight(lin(0xff3a1c), 0, 150); pl.position.set(v[0] * (w.z0 + w.depth * .5), w.top + 6, v[1] * (w.z0 + w.depth * .5)); grp.add(pl); fl.push(pl); });
+        const fn = tt => { const e = tt - t0; if (e > D + 3) { const i = anim.indexOf(fn); if (i >= 0) anim.splice(i, 1); grp.traverse(x => { if (x.material) x.material.dispose(); }); scene.remove(grp); st.pyroOn = false; return; }
+          const env = Math.min(1, e / 1.5) * Math.max(0, Math.min(1, (D - e) / 3));
+          fl.forEach(f => { if (f.isLight) { f.intensity = env * (o.night ? 3.2 : 1.2) * (.8 + .2 * Math.sin(tt * 17)); return; } const u = f.userData, on = e > u.t ? env : 0, k = .75 + .25 * Math.sin(tt * 23 + u.ph) + .12 * Math.sin(tt * 41 + u.ph * 2); f.material.opacity = on * k; const sc2 = u.s * (.8 + .3 * k); f.scale.set(sc2, sc2, 1); });
+          sm.forEach(s1 => { const u = s1.userData, q = ((e - u.t) * .16 + u.ph) % 1, on = e > u.t ? Math.max(0, Math.min(1, (D + 2 - e) / 4)) : 0; s1.position.set(u.x + u.dx * q * 4 + Math.sin(tt + u.ph * 9) * q * 2, u.y + 1 + q * 20, u.z); const sc2 = 5 + q * 20; s1.scale.set(sc2, sc2, 1); s1.material.opacity = on * (o.night ? .5 : .6) * Math.sin(Math.PI * q); }); };
+        anim.push(fn); return true; };
+    }
+    { // klik na tlo: javlja tacku u svijetu (za urednik stadiona)
+      let dn = null; const rc = new T.Raycaster(), pln = new T.Plane(new T.Vector3(0, 1, 0), 0), hit = new T.Vector3(), nd = new T.Vector2();
+      cv.addEventListener('pointerdown', e => { dn = [e.clientX, e.clientY]; });
+      cv.addEventListener('pointerup', e => { if (!dn || !APP.onStadiumPick || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 5) return; const r = cv.getBoundingClientRect(); nd.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); rc.setFromCamera(nd, cam); if (rc.ray.intersectPlane(pln, hit)) APP.onStadiumPick(Math.round(hit.x), Math.round(hit.z)); });
+    }
     st.keep = () => { if (APP._keep) APP._keep.o = { ang: o.ang, el: o.el, rad: o.rad, yaw: o.yaw, pitch: o.pitch, auto: o.auto }; };
     if (window.ResizeObserver) { st.ro = new ResizeObserver(size); st.ro.observe(cv); }
     (function frame() {
       if (ST !== st) return;
       const tt = performance.now() / 1000; for (const fn of anim) fn(tt);
       if (o.mode === 'orbit') { if (o.auto) o.ang += .003; cam.position.set(o.cx + Math.sin(o.ang) * Math.cos(o.el) * o.rad, Math.sin(o.el) * o.rad, o.cz + Math.cos(o.ang) * Math.cos(o.el) * o.rad); cam.lookAt(o.cx, 5, o.cz); }
-      else { cam.position.set(o.pos[0], o.pos[1], o.pos[2]); cam.lookAt(o.pos[0] + Math.sin(o.yaw) * Math.cos(o.pitch) * 10, o.pos[1] + Math.sin(o.pitch) * 10, o.pos[2] + Math.cos(o.yaw) * Math.cos(o.pitch) * 10); }
+      else { if (o.drift && !o.drag) o.yaw += o.drift; cam.position.set(o.pos[0], o.pos[1], o.pos[2]); cam.lookAt(o.pos[0] + Math.sin(o.yaw) * Math.cos(o.pitch) * 10, o.pos[1] + Math.sin(o.pitch) * 10, o.pos[2] + Math.cos(o.yaw) * Math.cos(o.pitch) * 10); }
       renderer.render(scene, cam); st.raf = requestAnimationFrame(frame);
     })();
   }
   APP.mountStadium = mount; APP.disposeStadium = dispose;
   APP.stadiumView = v => { if (ST && ST.views[v]) { const r = ST.views[v](); if (r !== false && APP._keep) { APP._keep.v = v; APP._keep.o = null; } return r; } };
+  APP.stadiumDrift = v => { if (ST) ST.o.drift = v || 0; };
+  APP.stadiumPyro = d => ST && ST.pyro ? ST.pyro(d) : false;
   APP.stadiumNight = () => { if (!ST) return false; if (!ST.canNight) return null; ST.setNight(!ST.o.night); if (APP._keep) APP._keep.night = ST.o.night; return ST.o.night; };
 })();
