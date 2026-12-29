@@ -20,5 +20,12 @@ async function create() {
   if (!process.argv.includes('--no-update')) await updater.check((u, o) => net.fetch(u, o), bundle, live, 6000);
   win.loadFile(path.join(updater.pick(bundle, live).dir, 'index.html'));
 }
-app.whenReady().then(create);
+const st = process.argv.find(a => a.startsWith('--self-test='));
+if (st) app.whenReady().then(async () => { // koristi se samo u automatskom buildu
+  const fs = require('fs'), os = require('os'), out = st.slice(12); let res;
+  try { res = updater.selfTest(path.join(__dirname, 'app'), fs.mkdtempSync(path.join(os.tmpdir(), 'pmst-')));
+    if (res === 'OK') { const win = new BrowserWindow({ show: false }); await win.loadFile(path.join(__dirname, 'app', 'index.html')); res = (await win.webContents.executeJavaScript('!!(window.G && window.APP && window.THREE && window.BUILD)')) ? 'OK' : 'igra se nije ucitala'; }
+  } catch (e) { res = 'greska: ' + e.message; }
+  fs.writeFileSync(out, res); app.exit(res === 'OK' ? 0 : 1);
+}); else app.whenReady().then(create);
 app.on('window-all-closed', () => app.quit());

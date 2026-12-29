@@ -3,13 +3,15 @@
 const fs = require('fs'), path = require('path');
 const REPO = 'ensarselimovic/Manager', SHELL = 2;
 const readJson = p => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return null; } };
+// Kopira mapu citanjem i pisanjem datoteka, jer je paket unutar app.asar gdje obicno kopiranje mape ne radi.
+function copyDir(from, to) { fs.mkdirSync(to, { recursive: true }); for (const e of fs.readdirSync(from, { withFileTypes: true })) { const a = path.join(from, e.name), b = path.join(to, e.name); if (e.isDirectory()) copyDir(a, b); else fs.writeFileSync(b, fs.readFileSync(a)); } }
 // Upisuje sadrzaj u mapu live/ pored kopije three.js i fontova iz paketa. Vraca true ako je upisano.
 function apply(content, bundleDir, liveDir) {
   if (!content || typeof content.build !== 'number' || !content.files || !content.files['index.html']) return false;
   if ((content.shell || 1) > SHELL) return false; // sadrzaj trazi noviji .exe
   const names = Object.keys(content.files); if (names.some(n => !/^[\w.-]+\.(js|html)$/.test(n) || typeof content.files[n] !== 'string')) return false;
   const tmp = liveDir + '.tmp'; fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
-  fs.copyFileSync(path.join(bundleDir, 'three.min.js'), path.join(tmp, 'three.min.js')); fs.cpSync(path.join(bundleDir, 'fonts'), path.join(tmp, 'fonts'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, 'three.min.js'), fs.readFileSync(path.join(bundleDir, 'three.min.js'))); copyDir(path.join(bundleDir, 'fonts'), path.join(tmp, 'fonts'));
   for (const n of names) fs.writeFileSync(path.join(tmp, n), content.files[n]);
   fs.writeFileSync(path.join(tmp, 'meta.json'), JSON.stringify({ build: content.build, ver: content.ver || '' }));
   fs.rmSync(liveDir, { recursive: true, force: true }); fs.renameSync(tmp, liveDir); return true;
@@ -31,4 +33,14 @@ async function check(fetchFn, bundleDir, liveDir, ms) {
     return apply(content, bundleDir, liveDir) ? build : 0;
   } catch (e) { return 0; } finally { clearTimeout(tm); }
 }
-module.exports = { apply, pick, check };
+// Samoprovjera na pravom paketu: primijeni sadrzaj iz paketa kao da je noviji i provjeri da se iz njega moze ucitati.
+function selfTest(bundleDir, tmpRoot) {
+  const live = path.join(tmpRoot, 'live'), meta = readJson(path.join(bundleDir, 'meta.json')) || { build: 0 }, files = {};
+  for (const f of fs.readdirSync(bundleDir)) if (/\.(js|html)$/.test(f) && f !== 'three.min.js') files[f] = fs.readFileSync(path.join(bundleDir, f), 'utf8');
+  if (!apply({ build: meta.build + 1, ver: 'test', shell: SHELL, files }, bundleDir, live)) return 'apply nije uspio';
+  const p = pick(bundleDir, live); if (p.dir !== live) return 'pick nije izabrao live';
+  for (const f of ['index.html', 'ui.js', 'three.min.js', path.join('fonts', 'barlow', '400.css')]) if (!fs.existsSync(path.join(live, f)) || !fs.statSync(path.join(live, f)).size) return 'fali ' + f;
+  if (!fs.readdirSync(path.join(live, 'fonts', 'barlow', 'files')).length) return 'fale fontovi';
+  return 'OK';
+}
+module.exports = { apply, pick, check, selfTest };
