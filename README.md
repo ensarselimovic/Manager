@@ -14,6 +14,10 @@ Svaki push na `main` pokreće GitHub Actions, koji gradi Windows verziju i objav
 
 Od builda 3 igra pri pokretanju sama provjeri zadnje izdanje i skine novi sadržaj (`game-content.json`, oko 300 KB) u korisnički profil. Novi .exe treba skinuti samo kad se mijenja omotač (`main.js`, `updater.js`) ili verzija Electrona. Pokretanje s `--no-update` preskače provjeru.
 
+## Azuriraj.bat
+
+Skripta za Windows koja instalira ili ažurira igru na zadnje izdanje i pokrene je. Dovoljno ju je jednom skinuti iz repozitorija i pokrenuti dvoklikom. Igru stavlja u `%LOCALAPPDATA%\\Programs\\PremijerManagerBiH` (ili ažurira mapu u kojoj se sama nalazi, ako je pored .exe) i pravi prečicu na radnoj površini. Sačuvana igra i slike su u `%APPDATA%\\Premijer manager BiH` i ne diraju se, a prije svakog ažuriranja pravi se rezervna kopija u `%APPDATA%\\Premijer manager BiH - rezervna kopija`.
+
 ## Lokalno
 
     npm install

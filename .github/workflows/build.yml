@@ -32,3 +32,29 @@ jobs:
         run: |
           TAG="build-${{ github.run_number }}"
           gh release create "$TAG" PremijerManagerBiH-win64.zip game-content.json --title "Build ${{ github.run_number }}" --notes "Automatski build iz commita ${{ github.sha }}" --latest
+      - name: Provjera skripte Azuriraj.bat
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PM_CI: 1
+          PM_NOSTART: 1
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\PremijerManagerBiH'
+          $data = Join-Path $env:APPDATA 'Premijer manager BiH'
+          New-Item -ItemType Directory -Path "$data\IndexedDB" -Force | Out-Null
+          Set-Content "$data\IndexedDB\proba.txt" 'baza'
+          cmd /c Azuriraj.bat
+          if ($LASTEXITCODE -ne 0) { throw "prva instalacija nije uspjela" }
+          if (-not (Test-Path "$dir\Premijer manager BiH.exe")) { throw "nema exe" }
+          if ((Get-Content "$dir\verzija.txt").Trim() -ne "build-${{ github.run_number }}") { throw "pogresna verzija" }
+          if (-not (Test-Path "$dir\resources\app\updater.js")) { throw "nema updater.js" }
+          if ((Get-Content "$data\IndexedDB\proba.txt") -ne 'baza') { throw "baza je dirnuta" }
+          if (-not (Test-Path "$env:APPDATA\Premijer manager BiH - rezervna kopija\IndexedDB\proba.txt")) { throw "nema rezervne kopije" }
+          Set-Content "$dir\verzija.txt" 'build-0'
+          cmd /c "$dir\Azuriraj.bat"
+          if ($LASTEXITCODE -ne 0) { throw "azuriranje nije uspjelo" }
+          if ((Get-Content "$dir\verzija.txt").Trim() -ne "build-${{ github.run_number }}") { throw "nije azurirano" }
+          cmd /c "$dir\Azuriraj.bat"
+          if ($LASTEXITCODE -ne 0) { throw "treci prolaz nije uspio" }
+          if ((Get-Content "$data\IndexedDB\proba.txt") -ne 'baza') { throw "baza je dirnuta nakon azuriranja" }
+          Write-Host "Azuriraj.bat radi"
