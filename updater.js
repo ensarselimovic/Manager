@@ -11,7 +11,7 @@ function apply(content, bundleDir, liveDir) {
   if ((content.shell || 1) > SHELL) return false; // sadrzaj trazi noviji .exe
   const names = Object.keys(content.files); if (names.some(n => !/^[\w.-]+\.(js|html)$/.test(n) || typeof content.files[n] !== 'string')) return false;
   const tmp = liveDir + '.tmp'; fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
-  fs.writeFileSync(path.join(tmp, 'three.min.js'), fs.readFileSync(path.join(bundleDir, 'three.min.js'))); copyDir(path.join(bundleDir, 'fonts'), path.join(tmp, 'fonts'));
+  fs.writeFileSync(path.join(tmp, 'three.min.js'), fs.readFileSync(path.join(bundleDir, 'three.min.js'))); copyDir(path.join(bundleDir, 'fonts'), path.join(tmp, 'fonts')); for (const e of fs.readdirSync(bundleDir, { withFileTypes: true })) if (e.isDirectory() && e.name !== 'fonts') copyDir(path.join(bundleDir, e.name), path.join(tmp, e.name)); // modeli i teksture
   for (const n of names) fs.writeFileSync(path.join(tmp, n), content.files[n]);
   fs.writeFileSync(path.join(tmp, 'meta.json'), JSON.stringify({ build: content.build, ver: content.ver || '' }));
   fs.rmSync(liveDir, { recursive: true, force: true }); fs.renameSync(tmp, liveDir); return true;
