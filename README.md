@@ -1,1 +1,17 @@
-# Manager
+# Premijer manager BiH
+
+Fudbalska menadžerska igra za Premijer ligu BiH. Privatni projekat.
+
+- `game/` izvorne datoteke igre (HTML, JavaScript, Three.js)
+- `main.js` Electron omotač za desktop
+- `build-app.js` slaže mapu `app/` s lokalnim three.js i fontovima
+
+## Nova verzija za test
+
+Svaki push na `main` pokreće GitHub Actions, koji gradi Windows verziju i objavljuje je pod **Releases** kao `PremijerManagerBiH-win64.zip`. Raspakuj i pokreni `Premijer manager BiH.exe`. Sačuvana igra i slike ostaju jer se čuvaju u korisničkom profilu.
+
+## Lokalno
+
+    npm install
+    npm start        # pokreni igru bez pakovanja
+    npm run dist     # napravi dist/Premijer manager BiH-win32-x64

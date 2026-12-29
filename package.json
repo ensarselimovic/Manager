@@ -1,0 +1,22 @@
+{
+  "name": "premijer-manager-bih",
+  "productName": "Premijer manager BiH",
+  "version": "0.9.0",
+  "description": "Fudbalska menadzerska igra za Premijer ligu BiH",
+  "main": "main.js",
+  "author": "Ensar",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "app": "node build-app.js",
+    "start": "node build-app.js && electron .",
+    "dist": "node build-app.js && electron-packager . \"Premijer manager BiH\" --platform=win32 --arch=x64 --out=dist --overwrite --ignore=\"^/dist\" --ignore=\"^/game\" --ignore=\"^/.github\" --ignore=\"^/build-app.js\" --ignore=\"^/node_modules\""
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@fontsource/barlow": "^5.2.8",
+    "@fontsource/barlow-condensed": "^5.2.8",
+    "electron": "45.8.2",
+    "three": "0.128.0"
+  }
+}

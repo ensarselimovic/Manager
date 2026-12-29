@@ -1,0 +1,34 @@
+# Na svaki push na main gradi Windows verziju i objavljuje je pod Releases kao zip.
+name: Build Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run dist
+        env:
+          BUILD_NO: ${{ github.run_number }}
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path "dist/Premijer manager BiH-win32-x64" -DestinationPath "PremijerManagerBiH-win64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PremijerManagerBiH-win64
+          path: PremijerManagerBiH-win64.zip
+      - name: Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" PremijerManagerBiH-win64.zip --title "Build ${{ github.run_number }}" --notes "Automatski build iz commita ${{ github.sha }}" --latest
