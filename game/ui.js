@@ -229,6 +229,12 @@
       <p class="mut sm" style="margin:0">Prvi transparent visi na ogradi ispred navijačke tribine, ostale navijači drže na motkama. Grafiti idu na vanjske zidove tribina. Navijačka tribina je ona s opcijom "Navijačka tribina", inače sjever.</p><div class="g2"><button data-a="sview" data-v="navijaci">Pogled na navijače</button><button data-a="pyro">Bakljada</button></div>`;
     else body = `<div class="seg"><button class="${sc.auto !== false ? 'on' : ''}" data-a="bauto" data-v="1">Automatske kuće i drveće</button><button class="${sc.auto === false ? 'on' : ''}" data-a="bauto" data-v="0">Samo moji objekti</button></div>
       <div class="g2">${sel('blocks', 'Niz stambenih zgrada')}${sel('river', 'Rijeka')}${sel('hill', 'Brdo uz stadion')}</div>
+      <h3>Položaj okoline</h3><button class="pri" data-a="brotall">Okreni sve oko stadiona za 90°</button>
+      <p class="mut sm" style="margin:0">Okreće cestu, parking, rijeku, brdo, zgrade, trening centar i tvoje objekte oko stadiona. Isto je kao da okreneš stadion.</p>
+      ${(() => { const P = [['cesta', 'Glavna cesta'], ['parking', 'Glavni parking'], ['rijeka', 'Rijeka'], ['brdo', 'Brdo'], ['trening', 'Trening centar']], pk = UI.bpart || 'cesta', pp = (sc.parts && sc.parts[pk]) || {}; return `<div class="seg w">${P.map(([q, n]) => `<button class="${pk === q ? 'on' : ''}" data-a="bpart" data-v="${q}">${n}</button>`).join('')}</div>
+      <div class="bsel"><div class="hd"><b>${P.find(x => x[0] === pk)[1]}</b><span class="mut sm">${pp.off ? 'sakriveno · ' : ''}pomak ${pp.x || 0}, ${pp.z || 0} · ${Math.round(((pp.r || 0) * 180 / Math.PI) % 360)}°</span></div>
+      <div class="bpad"><span></span><button data-a="bpmv" data-x="0" data-z="-10">▲</button><span></span><button data-a="bpmv" data-x="-10" data-z="0">◀</button><button data-a="bprot">Okreni oko stadiona 90°</button><button data-a="bpmv" data-x="10" data-z="0">▶</button><span></span><button data-a="bpmv" data-x="0" data-z="10">▼</button><span></span></div>
+      <div class="g2"><button data-a="bpoff">${pp.off ? 'Prikaži' : 'Sakrij'}</button><button data-a="bpreset">Vrati na početno</button></div></div>`; })()}
       <div class="g2"><label>Naziv kluba<input type="text" data-c="cf" data-k="name" value="${esc(c.name)}"></label><label>Grad<input type="text" data-c="cf" data-k="city" value="${esc(c.city)}"></label><label>Glavna boja<input type="color" data-c="cf" data-k="c1" value="${esc(c.c1)}" style="height:38px;width:100%"></label><label>Druga boja<input type="color" data-c="cf" data-k="c2" value="${esc(c.c2)}" style="height:38px;width:100%"></label></div>
       <button data-a="nav" data-v="editor">Editor baze: dresovi, roster, igrači</button>`;
     return `<div class="stb"><div class="card stv"><div class="hd"><h2>${esc(c.stadium)}</h2><span class="mut sm">${esc(c.name)} · ${num(G.capOf(c))} mjesta · ${objs.length} objekata</span></div><canvas id="st3d" class="pick"></canvas>
@@ -436,6 +442,7 @@
         flush(); render(); }; }
     if (UI.view === 'club' && UI.club3d && window.APP.mountStadium) window.APP.mountStadium($('#st3d'), S.clubs[UI.club] || me(), S);
   }
+  const bpartCfg = () => { const c = S.clubs[UI.edClub || S.user], sc = c.scen || (c.scen = {}), ps = sc.parts || (sc.parts = {}), k = UI.bpart || 'cesta'; return ps[k] || (ps[k] = {}); };
   const bobj = () => { const c = S.clubs[UI.edClub || S.user]; return c.scen && c.scen.objs && UI.bsel != null ? c.scen.objs[UI.bsel] : null; };
   const tgt = () => UI.view === 'builder' ? S.clubs[UI.edClub || S.user] : me();
   const done = r => { if (r && r.msg) toast(r.msg); save(); render(); };
@@ -460,7 +467,13 @@
     bconv() { const c = tgt(), sc = c.scen || (c.scen = {}), au = window.APP.stadiumAuto().filter(o => sc.auto !== false || o.t === 'blok'); if (!au.length) return toast('Nema automatskih objekata za pretvaranje.'); sc.objs = (sc.objs || []).concat(au).slice(0, 700); sc.auto = false; sc.blocks = ''; UI.bt = 'sel'; UI.bsel = null; flush(); render(); toast('Pretvoreno objekata: ' + au.length + '. Sada je svaki pojedinačno uređiv.'); },
     bseats(d) { const c = tgt(); c.stands[d.v] = Math.max(0, Math.min(30000, c.stands[d.v] + (+d.k))); c.cap = G.capOf(c); flush(); render(); },
     bopt(d) { const c = tgt(); G.ensureSx(c); if (d.k === 'roof') c.roof[d.v] = !c.roof[d.v]; else c.sx[d.v][d.k] = !c.sx[d.v][d.k]; flush(); render(); },
-    bflag(d) { const c = tgt(); c[d.v] = !c[d.v]; flush(); render(); }, brot(d) { UI.br = ((UI.br || 0) + (+d.v) * Math.PI / 4) % (Math.PI * 2); render(); }, bsize(d) { UI.bs = Math.max(.5, Math.min(2.5, +((UI.bs || 1) + (+d.v) * .25).toFixed(2))); render(); },
+    bflag(d) { const c = tgt(); c[d.v] = !c[d.v]; flush(); render(); },
+    bpart(d) { UI.bpart = d.v; render(); },
+    bpmv(d) { const p = bpartCfg(); p.x = (p.x || 0) + (+d.x); p.z = (p.z || 0) + (+d.z); flush(); render(); },
+    bprot() { const p = bpartCfg(); p.r = ((p.r || 0) + Math.PI / 2) % (Math.PI * 2); flush(); render(); },
+    bpoff() { const p = bpartCfg(); p.off = !p.off; flush(); render(); },
+    bpreset() { const c = tgt(); if (c.scen && c.scen.parts) delete c.scen.parts[UI.bpart || 'cesta']; flush(); render(); },
+    brotall() { const c = tgt(), sc = c.scen || (c.scen = {}), mp = { W: 'S', S: 'E', E: 'N', N: 'W' }, ps = sc.parts || (sc.parts = {}); ['blocks', 'river', 'hill'].forEach(k => { if (sc[k]) sc[k] = sc[k].split('').map(x => mp[x] || x).join(''); }); ['cesta', 'parking', 'trening'].forEach(k => { const p = ps[k] || (ps[k] = {}); p.r = ((p.r || 0) + Math.PI / 2) % (Math.PI * 2); const x = p.x || 0, z = p.z || 0; p.x = z; p.z = -x; }); (sc.objs || []).forEach(o => { const x = o.x, z = o.z; o.x = z; o.z = -x; o.r = +((((o.r || 0) + Math.PI / 2) % (Math.PI * 2)).toFixed(3)); }); flush(); render(); toast('Okolina je okrenuta za 90°.'); }, brot(d) { UI.br = ((UI.br || 0) + (+d.v) * Math.PI / 4) % (Math.PI * 2); render(); }, bsize(d) { UI.bs = Math.max(.5, Math.min(2.5, +((UI.bs || 1) + (+d.v) * .25).toFixed(2))); render(); },
     bundo() { const c = S.clubs[UI.edClub || S.user]; if (c.scen && c.scen.objs) c.scen.objs.pop(); UI.bsel = null; flush(); render(); }, bclear() { const c = S.clubs[UI.edClub || S.user]; if (c.scen) c.scen.objs = []; UI.bsel = null; flush(); render(); }, bauto(d) { const c = S.clubs[UI.edClub || S.user]; (c.scen || (c.scen = {})).auto = d.v === '1'; flush(); render(); }, corner(d) { done(G.buildCorner(S, d.v)); },
     newgame(d) { S = applyDB(G.newGame(d.id), true); SLOT = 's' + Date.now(); PRE = null; UI.club = null; UI.club3d = false; UI.view = 'home'; UI.modal = null; UI.step = 1; save(); render(); window.scrollTo(0, 0); },
     backStart() { clearTimeout(saveT); if (SLOT) { Store.del('save:' + SLOT); SAVES = SAVES.filter(x => x.id !== SLOT); Store.set('saves', clone(SAVES)); } S = null; SLOT = null; UI.pickClub = true; render(); },

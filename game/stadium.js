@@ -246,10 +246,17 @@
     }
     // okolina po stadionu: zgrade, rijeka, brdo, kuce
     const sideVec = { W: [0, 1], E: [0, -1], N: [-1, 0], S: [1, 0] }, ext = { W: dW, E: dE, N: dN, S: dS };
+    // dijelovi okoline koje urednik moze pomjeriti, okrenuti oko stadiona ili sakriti
+    const partG = {}, partCfg = scen.parts || {}, pOrd = ['W', 'S', 'E', 'N'];
+    const part = (name, from, base) => { let g = partG[name]; if (!g) { g = partG[name] = new T.Group(); const p = partCfg[name] || {}, q = ((Math.round((p.r || 0) / (Math.PI / 2)) % 4) + 4) % 4, k = pOrd[(pOrd.indexOf(base) + q) % 4], sh = q ? ext[k] - ext[base] : 0; g.rotation.y = q * Math.PI / 2; g.position.set((p.x || 0) + sideVec[k][0] * sh, 0, (p.z || 0) + sideVec[k][1] * sh); g.visible = !p.off; } const kids = scene.children.slice(from); kids.forEach(k => g.add(k)); scene.add(g); };
     const winTex = tex(128, 256, (g, w, h) => { g.fillStyle = '#c9c4b8'; g.fillRect(0, 0, w, h); noise(g, w, h, 800, .06); for (let r = 0; r < 12; r++) for (let i = 0; i < 5; i++) { g.fillStyle = Math.random() < .25 ? '#e9d9a0' : '#4a5a6c'; g.fillRect(8 + i * 24, 8 + r * 20, 14, 11); g.fillStyle = '#9a958a'; g.fillRect(4 + i * 24, 20 + r * 20, 22, 2); } });
     (scen.blocks || '').split('').forEach(k => { const v = sideVec[k]; if (!v) return; for (let i = -2; i <= 2; i++) { if (Math.random() < .22) continue; const hh = 22 + Math.floor(Math.random() * 6) * 7, w = 22, d = 15, dist = ext[k] + 30 + Math.floor(Math.random() * 26), along = i * 34 + Math.floor(Math.random() * 10 - 5); const m = new T.Mesh(new T.BoxGeometry(v[0] ? d : w, hh, v[0] ? w : d), [0, 1, 2, 3, 4, 5].map(j => j === 2 ? lam({ color: 0x8d8f8b }) : lam({ map: winTex }))); m.position.set(v[0] * dist + (v[0] ? 0 : along), hh / 2, v[1] * dist + (v[1] ? 0 : along)); m.castShadow = true; scene.add(m); autoL.push({ t: 'blok', x: Math.round(v[0] * dist + (v[0] ? 0 : along)), z: Math.round(v[1] * dist + (v[1] ? 0 : along)), r: v[0] ? Math.PI / 2 : 0, s: +(hh / 36).toFixed(2) }); } });
+    let mk0 = scene.children.length;
     (scen.river || '').split('').forEach(k => { const v = sideVec[k]; if (!v) return; const dist = ext[k] + (k === 'W' ? (f.parking ? 122 : 84) : 55); const rv = new T.Mesh(new T.PlaneGeometry(v[0] ? 46 : 1600, v[0] ? 1600 : 46), new T.MeshLambertMaterial({ color: 0x4f7f86 })); rv.rotation.x = -Math.PI / 2; rv.position.set(v[0] * dist, -.12, v[1] * dist); scene.add(rv); const bk = new T.Mesh(new T.PlaneGeometry(v[0] ? 58 : 1600, v[0] ? 1600 : 58), lam({ color: 0x8a8f78 })); bk.rotation.x = -Math.PI / 2; bk.position.set(v[0] * dist, -.16, v[1] * dist); scene.add(bk); });
+    mk0 = scene.children.length;
+    part('rijeka', mk0, 'W');
     (scen.hill || '').split('').forEach(k => { const v = sideVec[k]; if (!v) return; const hl = new T.Mesh(new T.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), lam({ color: 0x5f7d55 })); hl.scale.set(v[0] ? 150 : 420, 70, v[0] ? 420 : 150); hl.position.set(v[0] * (ext[k] + 190), -2, v[1] * (ext[k] + 190)); scene.add(hl); });
+    part('brdo', mk0, 'W');
     const zones = [];
     const tcSide = ['S', 'N'].find(k => !((scen.blocks || '') + (scen.river || '') + (scen.hill || '')).includes(k)) || 'S', tcS = tcSide === 'S' ? 1 : -1, tcX = tcS * (ext[tcSide] + (((scen.blocks || '') + (scen.hill || '')).includes(tcSide) ? 190 : 110));
     if (f.trening) zones.push(p => Math.abs(p[0] - tcX) < 100 && Math.abs(p[1]) < 110);
@@ -292,6 +299,7 @@
     }
     // parking, kiosci, shop, drvece, ulica
     const outZ = dW + 10;
+    mk0 = scene.children.length;
     if (f.parking) {
       const pw = 70 + f.parking * 40; flat(pw, 34, lam({ map: tex(256, 128, (g, w, h) => { g.fillStyle = '#3d4247'; g.fillRect(0, 0, w, h); noise(g, w, h, 1200, .08); g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 2; for (let i = 0; i <= 16; i++) { g.beginPath(); g.moveTo(i * 16, 6); g.lineTo(i * 16, 50); g.moveTo(i * 16, 78); g.lineTo(i * 16, 122); g.stroke(); } }, pw / 40, 1) }), 0, -.1, outZ + 26);
       const cc = [0xb8322a, 0xe8edf1, 0x1c4fa3, 0x30363d, 0x9aa39a, 0xf2b705, 0x1f7a3d].map(x => new T.Color(x)), cars = [];
@@ -301,10 +309,12 @@
       cars.forEach(([x, z], i) => { dm.position.set(x, .6, z); dm.updateMatrix(); body.setMatrixAt(i, dm.matrix); body.setColorAt(i, cc[Math.floor(Math.random() * cc.length)]); dm.position.set(x, 1.35, z - .2); dm.updateMatrix(); cab.setMatrixAt(i, dm.matrix); });
       body.castShadow = true; scene.add(body); scene.add(cab);
     }
+    part('parking', mk0, 'W');
     for (let i = 0; i < f.hrana; i++) { const x = -34 + i * 13, z = -(dE + 9); box(7, 3.2, 4.5, lam({ color: 0xf4f1e8 }), x, 1.6, z, null, true); box(8.4, .4, 6.4, lam({ map: tex(64, 16, (g, w, h) => { for (let k = 0; k < 8; k++) { g.fillStyle = k % 2 ? '#fff' : (i % 2 ? '#c23a2b' : '#f2b705'); g.fillRect(k * 8, 0, 8, h); } }) }), x, 3.5, z, null, true); box(5, 1.2, .1, lam({ color: 0x30363d }), x, 1.9, z + 2.3); }
     if (f.shop) { const w = 12 + f.shop * 6, z = -(dE + 10); box(w, 5.5, 9, lam({ color: 0xe9ebe6 }), 34, 2.75, z, null, true); box(w, 1.4, 9.2, lam({ color: c1 }), 34, 5, z); box(w - 3, 2.6, .1, new T.MeshBasicMaterial({ color: 0x9fc6dd }), 34, 1.9, z + 4.56); }
     if (f.muzej) { const z = -(dE + 11); box(14 + f.muzej * 4, 6, 9, lam({ color: 0x2b3138 }), -64, 3, z, null, true); box(10, 3, .1, new T.MeshBasicMaterial({ color: 0xf2b705 }), -64, 3.2, z + 4.56); }
     let tcInfo = null;
+    mk0 = scene.children.length;
     if (f.trening) {
       const n = Math.min(3, f.trening), X = tcX, wtex = tex(128, 256, (g, w, h) => { g.fillStyle = '#d9d4c7'; g.fillRect(0, 0, w, h); for (let r = 0; r < 8; r++) for (let i = 0; i < 4; i++) { g.fillStyle = Math.random() < .3 ? '#f1dfa3' : '#51627a'; g.fillRect(8 + i * 30, 10 + r * 30, 20, 18); } g.fillStyle = '#b9b3a4'; for (let r = 1; r < 8; r++) g.fillRect(0, r * 30 + 2, w, 2); });
       flat(170, 190, lam({ map: rep(paveTex, 22, 24) }), X, -.18, 0);
@@ -326,6 +336,7 @@
       flat(Math.abs(tcX) - ext[tcSide] - 60, 7, lam({ map: rep(paveTex, 10, 1) }), tcS * (ext[tcSide] + (Math.abs(tcX) - ext[tcSide]) / 2 - 20), -.17, -40);
       tcInfo = { x: X };
     }
+    part('trening', mk0, tcSide); if (tcInfo && partG.trening) { const g0 = partG.trening, v0 = new T.Vector3(tcInfo.x, 0, 5).applyEuler(g0.rotation).add(g0.position); tcInfo = { x: v0.x, z: v0.z }; }
     // svlacionica: zasebna prostorija ispod terena, vidi se samo kroz pogled "Svlacionica"
     const LR = { x: 0, y: -400, z: 0 };
     { const lvl = f.svlacionice || 0, W0 = 24, D0 = 14, H0 = 4.6, y0 = LR.y, wall = lam({ color: lvl ? 0xe9ebe6 : 0xb9bcb6, side: T.DoubleSide }), band = lam({ color: c1, side: T.DoubleSide });
@@ -346,9 +357,12 @@
       else if (!lvl) box(3, .9, 1, lam({ color: 0x6d6f6b }), -W0 / 2 + 2, y0 + .45, 0);
     }
     const roadZ = outZ + (f.parking ? 54 : 24), people = [], P3 = (x, z) => people.push([x, z]);
+    mk0 = scene.children.length;
     flat(2400, 14, lam({ map: tex(256, 128, (g, w, h) => { g.fillStyle = '#3f4347'; g.fillRect(0, 0, w, h); noise(g, w, h, 1500, .08); g.fillStyle = '#e9e9e2'; g.fillRect(0, 4, w, 3); g.fillRect(0, h - 7, w, 3); g.fillStyle = '#f1d54a'; for (let i = 0; i < 4; i++) g.fillRect(i * 64 + 8, h / 2 - 2, 36, 4); }, 70, 1) }), 0, -.2, roadZ);
     [-9.5, 9.5].forEach(d => flat(2400, 5, lam({ map: rep(paveTex, 300, 1) }), 0, -.16, roadZ + d));
+    part('cesta', mk0, 'W');
     flat(dN + dS + 40, 18, lam({ map: rep(paveTex, (dN + dS + 40) / 8, 2.4) }), (dS - dN) / 2, -.17, dW + 11);
+    mk0 = scene.children.length;
     { // ulicne lampe i drvored uz cestu
       const n = small ? 14 : 30, pole = new T.InstancedMesh(new T.CylinderGeometry(.16, .22, 9, 6), lam({ color: 0x3d4248 }), n * 2), head = new T.InstancedMesh(new T.BoxGeometry(2.4, .3, .7), new T.MeshBasicMaterial({ color: 0xfff1c2 }), n * 2), d3 = new T.Object3D(); let k = 0;
       for (let i = 0; i < n; i++) for (const sd of [-1, 1]) { const x = -n * 17 + i * 34 + (sd > 0 ? 17 : 0), z = roadZ + sd * 8; d3.rotation.set(0, 0, 0); d3.position.set(x, 4.5, z); d3.updateMatrix(); pole.setMatrixAt(k, d3.matrix); d3.position.set(x, 9, z - sd * 1); d3.rotation.y = Math.PI / 2; d3.updateMatrix(); head.setMatrixAt(k++, d3.matrix); }
@@ -361,6 +375,7 @@
       const cc = [0xb8322a, 0xe8edf1, 0x1c4fa3, 0x30363d, 0xf2b705, 0x1f7a3d, 0x9aa39a], nC = small ? 5 : 12;
       for (let i = 0; i < nC; i++) { const dir = i % 2 ? 1 : -1, car = mkCar(cc[i % cc.length], i % 5 === 3); car.rotation.y = dir > 0 ? 0 : Math.PI; car.position.z = roadZ + dir * 3.2; scene.add(car); const hl = sprite(0xfff1c2, 5, car); hl.position.set(2.6, .9, 0); const sp = 14 + (i * 37 % 9), st0 = i * 97; anim.push(t => { car.position.x = (((st0 + t * sp) % 900) - 450) * dir; hl.material.opacity = o.night ? .8 : 0; }); }
     }
+    part('cesta', mk0, 'W');
     { // zastave ispred glavnog ulaza
       const ftx = [tex(64, 40, (g, w, h) => { for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? c2 : c1; g.fillRect(i * 16, 0, 16, h); } }), tex(64, 40, (g, w, h) => { g.fillStyle = '#0e3a8a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2b705'; g.beginPath(); g.moveTo(18, 0); g.lineTo(52, 0); g.lineTo(52, h); g.fill(); }), tex(64, 40, (g, w, h) => { g.fillStyle = c1; g.fillRect(0, 0, w, h); g.fillStyle = c2; g.font = '900 26px Barlow Condensed, Arial Narrow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c.short, w / 2, h / 2 + 2); })];
       for (let i = 0; i < 7; i++) { const x = -36 + i * 12, z = dW + 19.2; const pl = new T.Mesh(new T.CylinderGeometry(.12, .16, 12, 6), lam({ color: 0xdadada })); pl.position.set(x, 6, z); scene.add(pl); const fg = new T.PlaneGeometry(4, 2.5, 6, 1); fg.translate(2, 0, 0); const fm = new T.Mesh(fg, new T.MeshBasicMaterial({ map: ftx[i % 3], side: T.DoubleSide })); fm.position.set(x, 10.6, z); scene.add(fm); anim.push(t => { fm.rotation.y = Math.sin(t * 2.2 + i) * .55 + .3; }); }
@@ -423,7 +438,7 @@
     const o = { cx: 0, cz: 0, mode: 'orbit', ang: .65, el: .42, rad: R0 * 2.6 + 60, yaw: 0, pitch: -.12, pos: [0, 0, 0], drag: false, px: 0, py: 0, auto: !window.matchMedia('(prefers-reduced-motion: reduce)').matches, night: false };
     const views = {
       zrak() { o.mode = 'orbit'; o.cx = 0; o.cz = 0; o.el = .42; o.rad = R0 * 2.6 + 60; o.auto = true; },
-      trening() { if (!tcInfo) return false; o.mode = 'orbit'; o.cx = tcInfo.x; o.cz = 5; o.el = .5; o.rad = 165; o.auto = true; },
+      trening() { if (!tcInfo) return false; o.mode = 'orbit'; o.cx = tcInfo.x; o.cz = tcInfo.z == null ? 5 : tcInfo.z; o.el = .5; o.rad = 165; o.auto = true; },
       svlacionica() { o.mode = 'look'; o.pos = [LR.x - 6, LR.y + 1.75, LR.z + 2.5]; o.yaw = Math.PI / 2 + .5; o.pitch = -.05; },
       ulaz() { o.mode = 'look'; o.pos = [10, 3.2, dW + 36]; o.yaw = Math.PI + .12; o.pitch = .1; },
       navijaci() { const k = ['W', 'E', 'N', 'S'].find(q => c.sx && c.sx[q] && c.sx[q].tifo && info[q]) || ['N', 'S', 'E', 'W'].find(q => info[q]), w = info[k]; if (!w) return false; const v = { W: [0, 1], E: [0, -1], N: [-1, 0], S: [1, 0] }[k], d = Math.max(4, w.zEnd - w.depth - 16); o.mode = 'look'; o.pos = [v[0] * d, 2.6, v[1] * d]; o.yaw = Math.atan2(v[0], v[1]); o.pitch = .2; },
