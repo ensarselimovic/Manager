@@ -8,7 +8,7 @@
   const club = s => APP.S.clubs[s ? M.m.a : M.m.h];
 
   function startMatch(m) {
-    M = { m, tab: (window.THREE && window.innerWidth >= 1000) ? '3d' : '2d', run: false, speed: .8, acc: 0, last: 0, phase: 0, t: 0, P: [[], []], ball: { x: 50, y: 50, h: 0 }, holder: null, flight: null, sc: null, evq: [], trail: [], sel: null, raf: 0, flash: 0, celeb: null, note: null, card: null, crowd: null };
+    M = { m, tab: (window.THREE && window.innerWidth >= 1000) ? '3d' : '2d', run: false, speed: 1, acc: 0, last: 0, phase: 0, t: 0, P: [[], []], ball: { x: 50, y: 50, h: 0 }, holder: null, flight: null, sc: null, evq: [], trail: [], sel: null, raf: 0, flash: 0, celeb: null, note: null, card: null, crowd: null };
     APP.UI.match = M;
     for (let s = 0; s < 2; s++) for (let i = 0; i < 11; i++) { const b = base(s, i); M.P[s][i] = { x: b.x, y: b.y, vx: 0, vy: 0, ph: Math.random() * 6.28, face: s ? Math.PI : 0 }; }
     M.intro = M.tab === '3d' ? { t: 0, ph: -1 } : null;
@@ -23,7 +23,7 @@
     <footer class="mctl" id="m-ctl"></footer></div>`;
     body(); head();
   }
-  const HAS3D = !!(window.THREE && window.innerWidth >= 1000), SPEEDS = [[.45, 'sporo'], [.8, 'normalno'], [1.6, 'brzo'], [4, 'vrlo brzo']], CAMS = [['tv', 'TV'], ['tv2', 'taktička'], ['gol2', 'iza gola'], ['navijaci', 'navijači'], ['zrak', 'iz zraka'], ['2d', '2D']];
+  const HAS3D = !!(window.THREE && window.innerWidth >= 1000), SPEEDS = [[.6, 'sporo'], [1, 'normalno'], [2, 'brzo'], [5, 'vrlo brzo']], CAMS = [['tv', 'TV'], ['tv2', 'taktička'], ['gol2', 'iza gola'], ['navijaci', 'navijači'], ['zrak', 'iz zraka'], ['2d', '2D']];
   function head() {
     const m = M.m;
     $('#m-sc').textContent = m.sc[0] + ':' + m.sc[1] + (m.pens ? ' (' + m.pens[0] + ':' + m.pens[1] + ')' : '');
@@ -219,13 +219,15 @@
     }
     M.trail.push([b.x, b.y, M.flight ? 1 : 0]); if (M.trail.length > 10) M.trail.shift();
   }
+  // sekunde po minuti utakmice; scenarij s prekidom traje duze jer se na kraju igra zaustavi
+  function tickDur() { const sc = M.sc; return 2.5 / M.speed * (sc && sc.type === 'goal' ? 2 : sc && ['save', 'miss', 'post', 'block'].includes(sc.type) ? 1.35 : 1) * (sc && sc.dead ? 1.5 : 1); }
   function loop(ts) {
     if (!M) return;
     const real = Math.min(.1, (ts - (M.last || ts)) / 1000); M.last = ts;
     if (M.intro) { if (M.tab === '3d') { introStep(real); paint3d(); M.raf = requestAnimationFrame(loop); return; } endIntro(false); }
-    const m = M.m, live = M.run && !m.done, dur = 1.55 / M.speed * (M.sc && M.sc.type === 'goal' ? 2.3 : M.sc && ['save', 'miss', 'post', 'block'].includes(M.sc.type) ? 1.5 : 1);
+    const m = M.m, live = M.run && !m.done, dead = M.sc && M.sc.dead ? 1.5 : 1, dur = tickDur();
     if (live) {
-      M.acc += real; M.phase = Math.min(1, M.acc / dur);
+      M.acc += real; M.phase = Math.min(1, M.acc / dur * dead);
       update(real * Math.min(2.2, M.speed), true);
       if (M.acc >= dur) { M.acc = 0; M.phase = 0; tick(); }
     } else update(real, false);
@@ -244,9 +246,9 @@
     M.card = fr && fr.card ? { s: fr.card.s, pid: fr.card.pid, c: fr.card.c, t: M.t, x: M.ball.x, y: M.ball.y } : null;
     if (m.sc[0] + m.sc[1] > (M.goals || 0)) { M.goals = m.sc[0] + m.sc[1]; M.pendingScore = true; }
     if (m.half || m.done) { m.half = false; M.run = false; M.sc = null; if (M.pendingScore) showScore(); }
-    else if (M.pendingScore) setTimeout(() => { if (M) showScore(); }, 1550 / M.speed * 2.3 * .36);
+    else if (M.pendingScore) setTimeout(() => { if (M) showScore(); }, tickDur() * 360);
     if (!M.pendingScore) head(); else { $('#m-min').textContent = m.done ? 'Kraj' : G.fmtMin(m, m.min); if (m.done || !M.run) { const sc = $('#m-sc').textContent; head(); if (M.pendingScore) $('#m-sc').textContent = sc; } }
-    M.evn = n; setTimeout(() => { if (!M) return; if (M.m.ev.length > n || M.m.done) { if (M.tab === '2d' || M.tab === '3d') last(); else if (M.tab !== 'izm') body(); } }, M.pendingScore ? 1550 / M.speed * 2.3 * .38 : 0);
+    M.evn = n; setTimeout(() => { if (!M) return; if (M.m.ev.length > n || M.m.done) { if (M.tab === '2d' || M.tab === '3d') last(); else if (M.tab !== 'izm') body(); } }, M.pendingScore ? tickDur() * 380 : M.sc ? tickDur() * (M.sc.dead ? 480 : 620) : 0);
     if (M.tab === 'stat' && m.min % 5 === 0) body();
   }
   function showScore() { M.pendingScore = false; const m = M.m, el = $('#m-sc'); if (!el) return; el.textContent = m.sc[0] + ':' + m.sc[1] + (m.pens ? ' (' + m.pens[0] + ':' + m.pens[1] + ')' : ''); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
@@ -281,9 +283,9 @@
         : ph === 1 ? `<div class="mi-lu"><div><h4>${APP.crest(h.id, 34)}${esc(h.name)}</h4><ol>${m.lu[0].map(nm).join('')}</ol></div><div><h4>${APP.crest(a.id, 34)}${esc(a.name)}</h4><ol>${m.lu[1].map(nm).join('')}</ol></div></div>` : `<div class="m3n big">POČETAK UTAKMICE</div>`; M.ovKey = 'intro' + ph; }
     if (t >= I_T3) endIntro(true); }
   function endIntro(start) { if (!M || !M.intro) return; M.intro = null; M.ovKey = null; for (let s = 0; s < 2; s++) for (let i = 0; i < 11; i++) { const b = base(s, i); Object.assign(M.P[s][i], { x: b.x, y: b.y, vx: 0, vy: 0, face: s ? Math.PI : 0 }); } if (M.tab === '3d') APP.stadiumView(M.view3 || 'tv'); head(); if (start && !M.run && M.m.min === 0) MA.mrun(); }
-  function paint3d() { const m = M.m, ov = $('#m3ov'), hd = M.intro || !M.run ? null : M.holder; APP.stadiumMatch(M.P, M.ball, m.lu, M.t, hd);
+  function paint3d() { const m = M.m, ov = $('#m3ov'), hd = M.intro || !M.run ? null : M.holder; APP.stadiumMatch(M.P, M.ball, m.lu, M.t, hd); if (APP.stadiumOffside) APP.stadiumOffside(M.sc && M.sc.off != null && M.frozen ? M.sc.off : null);
     { const tg = $('#m3tag'); if (tg) { let pr = null, nm = ''; if (hd && M.P[hd.s] && M.P[hd.s][hd.i]) { const p = M.P[hd.s][hd.i], pl = APP.S.players[m.lu[hd.s][hd.i]]; nm = pl ? pl.name.split(' ').slice(-1)[0] : ''; pr = APP.stadiumProject((p.x - 50) * 1.05, 3.6, (p.y - 50) * .68); } if (pr && nm) { if (tg.textContent !== nm) tg.textContent = nm; tg.style.transform = `translate(${Math.round(pr[0])}px,${Math.round(pr[1])}px) translate(-50%,-100%)`; tg.style.opacity = 1; } else tg.style.opacity = 0; } }
-    if (!ov || M.intro) return; let h = '', key = ''; if (APP.stadiumTvZoom) APP.stadiumTvZoom(M.celeb && M.t - M.celeb.t < 2.6 ? 22 : M.sc && ['save', 'miss', 'post', 'goal'].includes(M.sc.type) ? 30 : 36);
+    if (!ov || M.intro) return; let h = '', key = ''; if (APP.stadiumTvZoom) APP.stadiumTvZoom(M.celeb && M.t - M.celeb.t < 2.6 ? 22 : M.sc && ['save', 'miss', 'post', 'goal'].includes(M.sc.type) ? 30 : 38);
     if (M.celeb && M.t - M.celeb.t < 2.6) { key = 'g' + M.celeb.t; h = `<div class="m3g"><b>GOL!</b><span>${esc(M.celeb.who || '')}</span></div>`; if (M.pyroT !== M.celeb.t) { M.pyroT = M.celeb.t; if (M.celeb.s === 0 && APP.stadiumPyro) APP.stadiumPyro(14); } }
     else if (M.note && M.t - M.note.t < 1.5) { key = 'n' + M.note.t; h = `<div class="m3n${M.note.big ? ' big' : ''}">${esc(M.note.txt || '')}</div>`; }
     else if (!M.run && !m.done && m.min > 0) { key = 'p' + m.min; h = `<div class="m3n big">${m.min === 45 ? 'POLUVRIJEME' : 'PAUZA'}</div>`; }
