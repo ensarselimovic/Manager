@@ -9,7 +9,7 @@
   const DESK = /Electron/i.test(navigator.userAgent);
   let SAVES = [], SLOT = null, DB = { clubs: {} }, ADMIN = false;
   const ADMIN_USER = 'ensar.selimovic', ADMIN_PASS = 'bihliga';
-  const DB_ID = ['name', 'short', 'stadium', 'city', 'c1', 'c2', 'pat', 'nick', 'founded', 'a1', 'a2', 'seat', 'scen'], DB_LAY = ['stands', 'roof', 'track', 'bowl'];
+  const DB_ID = ['name', 'short', 'stadium', 'city', 'c1', 'c2', 'pat', 'nick', 'founded', 'a1', 'a2', 'seat', 'scen'], DB_LAY = ['stands', 'roof', 'track', 'bowl', 'corners', 'cx', 'sx'];
   const clone = o => JSON.parse(JSON.stringify(o));
   // baza kluba koju je uredio admin: primjenjuje se na nove karijere (sve) i na postojece (identitet i okolina)
   function applyDB(g, full) { for (const id in DB.clubs) { const c = g.clubs[id], b = DB.clubs[id]; if (!c || !b) continue; for (const k of DB_ID.concat(full ? DB_LAY : [])) if (b[k] != null) c[k] = clone(b[k]); c.cap = G.capOf(c); } return g; }
@@ -213,6 +213,10 @@
       <p class="mut sm" style="margin:0">${tool === 'del' ? 'Klikni blizu objekta da ga ukloniš.' : 'Klikni na tlo u 3D prikazu da postaviš objekat. Povlačenjem okrećeš kameru, točkićem zumiraš.'}</p>
       <div class="g2"><div><div class="mut sm">Rotacija: ${Math.round(rot * 180 / Math.PI)}°</div><div class="seg"><button data-a="brot" data-v="-1">-45°</button><button data-a="brot" data-v="1">+45°</button></div></div><div><div class="mut sm">Veličina: ${sz.toFixed(1)}x</div><div class="seg"><button data-a="bsize" data-v="-1">Manje</button><button data-a="bsize" data-v="1">Veće</button></div></div></div>
       <div class="g2"><button data-a="bundo" ${objs.length ? '' : 'disabled'}>Poništi zadnji</button><button data-a="bclear" ${objs.length ? '' : 'disabled'}>Ukloni sve</button></div>
+      <h3>Uglovi i ograde</h3>${c.bowl ? '<p class="mut sm" style="margin:0">Ovalni stadion već ima zatvorene krivine.</p>' : Object.keys(G.CORNERS).map(q => { const x = (c.cx && c.cx[q]) || {}, on = !!(c.corners && c.corners[q]), rf = x.roof == null ? (c.roof[q[1]] && c.roof[q[0]]) : x.roof; return `<div class="bcor"><button class="${on ? 'on' : ''}" data-a="bcorner" data-v="${q}">${G.CORNERS[q]}: ${on ? 'ima' : 'nema'}</button>${on ? `<div class="seg"><button class="${rf ? 'on' : ''}" data-a="cxRoof" data-v="${q}">Krov</button>${['Bez', 'Niska', 'Visoka'].map((t, i) => `<button class="${(x.fence || 0) === i ? 'on' : ''}" data-a="cxFence" data-v="${q}" data-k="${i}">${t}</button>`).join('')}</div>` : ''}</div>`; }).join('')}
+      ${Object.keys(G.STANDS).map(q => `<div class="bcor"><span class="sm">Ograda, ${G.STANDS[q]}</span><div class="seg">${['Bez', 'Niska', 'Visoka'].map((t, i) => `<button class="${((c.sx && c.sx[q] && c.sx[q].fence) || 0) === i ? 'on' : ''}" data-a="fence" data-v="${q}" data-k="${i}">${t}</button>`).join('')}</div></div>`).join('')}
+      <h3>Navijači</h3><label>Naziv grupe<input type="text" data-c="fan" data-k="name" maxlength="28" value="${esc((sc.fan && sc.fan.name) || '')}" placeholder="npr. Robijaši"></label>
+      <div class="g2"><label>Transparenti (jedan po redu, do 5)<textarea rows="4" data-c="fan" data-k="ban" placeholder="Prazno: naziv grupe i grad">${esc(((sc.fan && sc.fan.ban) || []).join('\n'))}</textarea></label><label>Grafiti (jedan po redu, do 4)<textarea rows="4" data-c="fan" data-k="graf" placeholder="Prazno: naziv grupe">${esc(((sc.fan && sc.fan.graf) || []).join('\n'))}</textarea></label></div>
       <h3>Okolina</h3><div class="seg"><button class="${sc.auto !== false ? 'on' : ''}" data-a="bauto" data-v="1">Automatske kuće i drveće</button><button class="${sc.auto === false ? 'on' : ''}" data-a="bauto" data-v="0">Samo moji objekti</button></div>
       <div class="g2">${sel('blocks', 'Niz stambenih zgrada')}${sel('river', 'Rijeka')}${sel('hill', 'Brdo uz stadion')}<label style="grid-auto-flow:column;justify-content:start;align-items:center;gap:8px;align-self:end;min-height:38px"><input type="checkbox" data-c="st" data-k="track" ${c.track ? 'checked' : ''}> Atletska staza</label></div>
       <p class="mut sm" style="margin:0">Sve se čuva odmah, u bazi kluba. Važi za nove i postojeće karijere na ovom računaru i ulazi u paket podataka.</p></div></div>`;
@@ -415,6 +419,7 @@
         flush(); render(); }; }
     if (UI.view === 'club' && UI.club3d && window.APP.mountStadium) window.APP.mountStadium($('#st3d'), S.clubs[UI.club] || me(), S);
   }
+  const tgt = () => UI.view === 'builder' ? S.clubs[UI.edClub || S.user] : me();
   const done = r => { if (r && r.msg) toast(r.msg); save(); render(); };
 
   const A = {
@@ -423,9 +428,10 @@
     roof(d) { done(G.roofStand(S, d.v)); },
     packOut(d) { const pack = { pack: 'premijer-manager-bih', v: 1, db: clone(DB), images: IMG, save: d.v === 'all' ? S : null }, a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(pack)], { type: 'application/json' })); a.download = d.v === 'all' ? 'premijer-manager-paket-igra.json' : 'premijer-manager-paket-slike.json'; document.body.appendChild(a); a.click(); a.remove(); toast('Paket je izvezen u mapu za preuzimanja.'); },
     work(d) { done(G.standWork(S, d.v, d.k)); },
-    fence(d) { const c = me(); G.ensureSx(c); c.sx[d.v].fence = +d.k; done(); },
-    cxRoof(d) { const c = me(); if (!c.cx) c.cx = {}; const x = c.cx[d.v] || (c.cx[d.v] = {}), cur = x.roof == null ? (c.roof[d.v[1]] && c.roof[d.v[0]]) : x.roof; x.roof = !cur; done(); },
-    cxFence(d) { const c = me(); if (!c.cx) c.cx = {}; (c.cx[d.v] || (c.cx[d.v] = {})).fence = +d.k; done(); },
+    fence(d) { const c = tgt(); G.ensureSx(c); c.sx[d.v].fence = +d.k; done(); },
+    cxRoof(d) { const c = tgt(); if (!c.cx) c.cx = {}; const x = c.cx[d.v] || (c.cx[d.v] = {}), cur = x.roof == null ? (c.roof[d.v[1]] && c.roof[d.v[0]]) : x.roof; x.roof = !cur; done(); },
+    cxFence(d) { const c = tgt(); if (!c.cx) c.cx = {}; (c.cx[d.v] || (c.cx[d.v] = {})).fence = +d.k; done(); },
+    bcorner(d) { const c = tgt(); G.ensureSx(c); c.corners[d.v] = !c.corners[d.v]; c.cap = G.capOf(c); done(); },
     track() { const c = me(); if (c.track) { c.track = false; return done({ msg: 'Atletska staza je uklonjena.' }); } if (c.money - c.tbudget < 250e3) return toast('Nedovoljno sredstava.'); c.money -= 250e3; c.track = true; done({ msg: 'Atletska staza je izgrađena.' }); },
     pyro() { if (!window.APP.stadiumPyro(30)) toast('Bakljada trenutno nije moguća.'); },
     btool(d) { UI.bt = d.v; render(); }, brot(d) { UI.br = ((UI.br || 0) + (+d.v) * Math.PI / 4) % (Math.PI * 2); render(); }, bsize(d) { UI.bs = Math.max(.5, Math.min(2.5, +((UI.bs || 1) + (+d.v) * .25).toFixed(2))); render(); },
@@ -495,6 +501,7 @@
     if (el.dataset.c === 'pack' && el.files[0]) { const fr = new FileReader(); fr.onload = () => { let p; try { p = JSON.parse(fr.result); } catch (e) { p = null; } if (!p || p.pack !== 'premijer-manager-bih') return toast('Ovo nije paket za Premijer manager.'); let n = 0; if (p.db && p.db.clubs) { for (const id in p.db.clubs) DB.clubs[id] = p.db.clubs[id]; Store.set('db', clone(DB)); PRE = null; if (S) applyDB(S, false); } for (const k in (p.images || {})) { if (typeof p.images[k] === 'string' && p.images[k].startsWith('data:image/')) { IMG[k] = p.images[k]; Store.set('img:' + k, p.images[k]); n++; } } if (p.save && p.save.clubs && p.save.players && !S) { try { S = applyDB(G.migrate(p.save), false); SLOT = 's' + Date.now(); UI.view = 'home'; flush(); } catch (x) { S = null; } toast('Uvezeno slika: ' + n + ', i sačuvana igra.'); render(); } else if (p.save && p.save.clubs && p.save.players) { UI.modal = { t: 'confirm', title: 'Uvoz igre', text: 'Paket sadrži sačuvanu igru. Zamijeniti trenutnu igru onom iz paketa? Slike su već uvezene (' + n + ').', yes: () => { flush(); S = applyDB(G.migrate(p.save), false); SLOT = 's' + Date.now(); UI.view = 'home'; } }; render(); } else { toast('Uvezeno slika: ' + n + '.'); render(); } }; fr.readAsText(el.files[0]); return; }
     if (el.dataset.c === 'spname') { G.renameSponsor(S, el.dataset.k, el.value); save(); render(); return; }
     if (el.dataset.c === 'asset' && el.files[0]) { const key = el.dataset.key, max = +el.dataset.max || 256, fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onload = () => { const s = Math.min(1, max / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * s); cv.height = Math.round(im.height * s); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); const url = max > 600 ? cv.toDataURL('image/jpeg', .82) : cv.toDataURL('image/png'); IMG[key] = url; Store.set('img:' + key, url); toast('Slika je ubačena.'); render(); }; im.onerror = () => toast('Ovu sliku nije moguće učitati. Probaj PNG ili JPG.'); im.src = fr.result; }; fr.readAsDataURL(el.files[0]); return; }
+    if (el.dataset.c === 'fan') { const sc = c.scen || (c.scen = {}), fn = sc.fan || (sc.fan = {}), k = el.dataset.k; if (k === 'name') fn.name = el.value.trim().slice(0, 28); else fn[k] = el.value.split('\n').map(x => x.trim().slice(0, 28)).filter(Boolean).slice(0, k === 'ban' ? 5 : 4); flush(); render(); return; }
     if (el.dataset.c === 'cf') { const k = el.dataset.k; let v = el.value.trim(); if (!v) return; if (k === 'short') v = v.toUpperCase().slice(0, 4); c[k] = v.slice(0, 60); save(); render(); }
     if (el.dataset.c === 'img' && el.files[0]) {
       const k = el.dataset.k, max = k === 'stad' ? 1280 : 256, fr = new FileReader();
