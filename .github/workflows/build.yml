@@ -18,6 +18,15 @@ jobs:
       - run: npm run dist
         env:
           BUILD_NO: ${{ github.run_number }}
+      - name: Samoprovjera paketa
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'selftest.txt'
+          $p = Start-Process -FilePath "dist/Premijer manager BiH-win32-x64/Premijer manager BiH.exe" -ArgumentList "--self-test=$out" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "samoprovjera se nije zavrsila" }
+          $r = if (Test-Path $out) { Get-Content $out -Raw } else { 'nema rezultata' }
+          Write-Host "Samoprovjera: $r"
+          if ($r.Trim() -ne 'OK') { throw "samoprovjera nije prosla: $r" }
       - name: Zip
         shell: pwsh
         run: Compress-Archive -Path "dist/Premijer manager BiH-win32-x64" -DestinationPath "PremijerManagerBiH-win64.zip"
@@ -47,7 +56,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "prva instalacija nije uspjela" }
           if (-not (Test-Path "$dir\Premijer manager BiH.exe")) { throw "nema exe" }
           if ((Get-Content "$dir\verzija.txt").Trim() -ne "build-${{ github.run_number }}") { throw "pogresna verzija" }
-          if (-not (Test-Path "$dir\resources\app\updater.js")) { throw "nema updater.js" }
+          if (-not (Test-Path "$dir\resources\app.asar")) { throw "nema app.asar" }
           if ((Get-Content "$data\IndexedDB\proba.txt") -ne 'baza') { throw "baza je dirnuta" }
           if (-not (Test-Path "$env:APPDATA\Premijer manager BiH - rezervna kopija\IndexedDB\proba.txt")) { throw "nema rezervne kopije" }
           Set-Content "$dir\verzija.txt" 'build-0'
