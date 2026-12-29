@@ -19,7 +19,11 @@ async function create() {
   win.webContents.on('will-navigate', e => e.preventDefault());
   const bundle = path.join(__dirname, 'app'), live = path.join(app.getPath('userData'), 'live');
   if (!process.argv.includes('--no-update')) await updater.check((u, o) => net.fetch(u, o), bundle, live, 6000);
-  win.loadFile(path.join(updater.pick(bundle, live).dir, 'index.html'));
+  const fs = require('fs'), url = require('url'), pack = path.join(app.getPath('userData'), 'slike', 'premijer-manager-slike-s-wikipedije.json'), q = {};
+  try { const st2 = fs.statSync(pack); q.pack = url.pathToFileURL(pack).href; q.ps = String(Math.round(st2.mtimeMs)); } catch (e) { } // paket slika koji je preuzela skripta: igra ga uveze jednom
+  win.loadFile(path.join(updater.pick(bundle, live).dir, 'index.html'), { query: q });
+  // skripta Azuriraj.bat pored igre se osvjezava iz paketa, da precica uvijek pokrece zadnju verziju skripte
+  setTimeout(() => { try { const dir = path.dirname(process.execPath), dst = path.join(dir, 'Azuriraj.bat'), src = path.join(__dirname, 'Azuriraj.bat'); if (!fs.existsSync(path.join(dir, 'verzija.txt')) || !fs.existsSync(src)) return; const nw = fs.readFileSync(src); if (!fs.existsSync(dst) || !fs.readFileSync(dst).equals(nw)) fs.writeFileSync(dst, nw); } catch (e) { } }, 8000);
 }
 const st = process.argv.find(a => a.startsWith('--self-test='));
 if (st) app.whenReady().then(async () => { // koristi se samo u automatskom buildu

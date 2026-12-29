@@ -142,8 +142,9 @@
   function sideBar() {
     const c = me();
     return `<aside class="side ${UI.drawer ? 'open' : ''}"><div class="club">${crest(c.id, 44)}<div><b>${esc(c.name)}</b><span>${esc(S.mgr.name)} · ${seasonTxt()}</span></div></div>
-    ${MENU.map(([g, it]) => [g, it.filter(([k]) => ADMIN || (k !== 'editor' && k !== 'builder'))]).map(([g, items]) => `<h4>${g}</h4>${items.map(([k, n]) => `<button class="${UI.view === k || (k === 'myclub' && UI.view === 'club' && UI.club === S.user) ? 'on' : ''}" data-a="nav" data-v="${k}"><span class="mi">${ic(k)}${n}</span>${k === 'trans' && S.offers.length ? `<span class="bdg">${S.offers.length}</span>` : ''}</button>`).join('')}`).join('')}
-    <h4>Sistem</h4><button data-a="mainMenu"><span class="mi">${ic('home')}Glavni meni</span></button>${DESK ? `<button data-a="quitGame"><span class="mi">${ic('quit')}Izađi iz igre</span></button>` : ''}</aside>${UI.drawer ? '<div class="shade" data-a="drawer"></div>' : ''}`;
+    <nav class="sgn">${MENU.map(([g, it]) => [g, it.filter(([k]) => ADMIN || (k !== 'editor' && k !== 'builder'))]).map(([g, items]) => { const act = k => UI.view === k || (k === 'myclub' && UI.view === 'club' && UI.club === S.user), open = items.some(([k]) => act(k)) || (UI.view === 'club' && g === 'Takmičenja' && UI.club !== S.user), gi = { Klub: 'myclub', Tim: 'squad', Transferi: 'trans', 'Takmičenja': 'cup', Igra: 'assets' }[g] || 'home', bd = g === 'Transferi' && S.offers.length ? `<span class="bdg">${S.offers.length}</span>` : '';
+      return `<button class="sg ${open ? 'on' : ''}" data-a="nav" data-v="${items[0][0]}">${ic(gi, 24)}<b>${g}</b>${bd}</button>${open && items.length > 1 ? `<div class="sgi">${items.map(([k, n]) => `<button class="${act(k) ? 'on' : ''}" data-a="nav" data-v="${k}">${n}</button>`).join('')}</div>` : ''}`; }).join('')}</nav>
+    <div class="sgf"><button data-a="mainMenu">${ic('home', 18)}Glavni meni</button>${DESK ? `<button data-a="quitGame">${ic('quit', 18)}Izađi</button>` : ''}</div></aside>${UI.drawer ? '<div class="shade" data-a="drawer"></div>' : ''}`;
   }
   function topBar() {
     const c = me(), f = G.userFixture(S), wk = S.cal[S.week], v = Math.round(S.board.conf), tb = G.tableSorted(S), pos = tb.findIndex(r => r.id === c.id) + 1;
@@ -447,6 +448,8 @@
   }
   const bpartCfg = () => { const c = S.clubs[UI.edClub || S.user], sc = c.scen || (c.scen = {}), ps = sc.parts || (sc.parts = {}), k = UI.bpart || 'cesta'; return ps[k] || (ps[k] = {}); };
   const bobj = () => { const c = S.clubs[UI.edClub || S.user]; return c.scen && c.scen.objs && UI.bsel != null ? c.scen.objs[UI.bsel] : null; };
+  // uvoz paketa slika i baze; fill = dodaj samo ono cega jos nema (automatski uvoz ne gazi rucno ubacene slike)
+  function importPack(p, fill) { let n = 0; if (!p || p.pack !== 'premijer-manager-bih') return -1; if (p.db && p.db.clubs) { for (const id in p.db.clubs) if (!fill || !DB.clubs[id]) DB.clubs[id] = p.db.clubs[id]; Store.set('db', clone(DB)); PRE = null; if (S) applyDB(S, false); } for (const k in (p.images || {})) { if (typeof p.images[k] === 'string' && p.images[k].startsWith('data:image/') && (!fill || !IMG[k])) { IMG[k] = p.images[k]; Store.set('img:' + k, p.images[k]); n++; } } return n; }
   const tgt = () => UI.view === 'builder' ? S.clubs[UI.edClub || S.user] : me();
   const done = r => { if (r && r.msg) toast(r.msg); save(); render(); };
 
@@ -564,6 +567,7 @@
     const s = await Store.get('save'); // stari format s jednom igrom: prebaci u prvu karijeru
     if (s && s.clubs && s.players) { try { const g = G.migrate(s), id = 's' + Date.now(), c = g.clubs[g.user]; Store.set('save:' + id, clone(g)); SAVES.unshift({ id, cid: g.user, club: c.name, mgr: (g.mgr && g.mgr.name) || '', season: g.season, t: Date.now() }); Store.set('saves', clone(SAVES)); Store.del('save'); } catch (e) { } }
     SAVES.sort((a, b) => b.t - a.t);
+    try { const q = new URLSearchParams(location.search), pu = q.get('pack'), ps = q.get('ps'); if (pu && ps && (await Store.get('packStamp')) !== ps) { const x = new XMLHttpRequest(); x.open('GET', pu); x.onload = () => { let p; try { p = JSON.parse(x.responseText); } catch (e) { p = null; } const n = importPack(p, true); if (n >= 0) { Store.set('packStamp', ps); if (n > 0) { PRE = null; render(); toast('Automatski uvezeno slika: ' + n + '.'); } } }; x.send(); } } catch (e) { }
     render();
   })();
 })();

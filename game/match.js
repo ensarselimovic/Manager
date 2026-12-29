@@ -262,7 +262,7 @@
   function ensureCols() { const h = club(0), a = club(1);
     if (!M.cols) { const rgb = c => { const n = parseInt(c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }, dist = (p, q) => { const x = rgb(p), y = rgb(q); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
       const ok = c => dist(c, h.c1) > 130 && (h.pat === 'solid' || dist(c, h.c2) > 130);
-      M.cols = [[h.c1, h.c2, h.pat], ok(a.c1) && (a.pat === 'solid' || dist(a.c2, h.c1) > 90) ? [a.c1, a.c2, a.pat] : ok(a.a1 || '#ffffff') ? [a.a1, a.a2, 'solid'] : ok('#f2b705') ? ['#f2b705', '#111111', 'solid'] : ['#111111', '#f2b705', 'solid']]; }
+      M.cols = [[h.c1, h.c2, h.pat, 'kit:' + h.id], ok(a.c1) && (a.pat === 'solid' || dist(a.c2, h.c1) > 90) ? [a.c1, a.c2, a.pat, 'kit:' + a.id] : ok(a.a1 || '#ffffff') ? [a.a1, a.a2, 'solid', 'kit2:' + a.id] : ok('#f2b705') ? ['#f2b705', '#111111', 'solid'] : ['#111111', '#f2b705', 'solid']]; }
   }
   // uvod u utakmicu: izlazak iz tunela, postrojavanje, sastavi, odlazak na pozicije
   const I_T1 = 8.5, I_T2 = 14.5, I_T3 = 19;

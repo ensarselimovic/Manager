@@ -69,14 +69,6 @@ jobs:
           cmd /c "$dir\Azuriraj.bat"
           if ($LASTEXITCODE -ne 0) { throw "treci prolaz nije uspio" }
           if ((Get-Content "$data\IndexedDB\proba.txt") -ne 'baza') { throw "baza je dirnuta nakon azuriranja" }
+          $pk = Join-Path $data 'slike\premijer-manager-slike-s-wikipedije.json'
+          if (Test-Path $pk) { Write-Host ("Paket slika: " + (Get-Item $pk).Length) } else { Write-Host "UPOZORENJE: paket slika nije napravljen" }
           Write-Host "Azuriraj.bat radi"
-      - name: Provjera skripte PreuzmiSlike.bat (ne obara build)
-        continue-on-error: true
-        shell: pwsh
-        env:
-          PM_CI: 1
-        run: |
-          $env:PM_OUT = Join-Path $env:RUNNER_TEMP 'slike'
-          cmd /c PreuzmiSlike.bat
-          Write-Host "izlaz: $LASTEXITCODE"
-          Get-ChildItem $env:PM_OUT | ForEach-Object { Write-Host ("FILE " + $_.Name + " " + $_.Length) }

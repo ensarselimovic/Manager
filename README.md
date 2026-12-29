@@ -16,7 +16,9 @@ Od builda 3 igra pri pokretanju sama provjeri zadnje izdanje i skine novi sadrž
 
 ## Azuriraj.bat
 
-Skripta za Windows koja instalira ili ažurira igru na zadnje izdanje i pokrene je. Dovoljno ju je jednom skinuti iz repozitorija i pokrenuti dvoklikom. Igru stavlja u `%LOCALAPPDATA%\\Programs\\PremijerManagerBiH` (ili ažurira mapu u kojoj se sama nalazi, ako je pored .exe) i pravi prečicu na radnoj površini. Sačuvana igra i slike su u `%APPDATA%\\Premijer manager BiH` i ne diraju se, a prije svakog ažuriranja pravi se rezervna kopija u `%APPDATA%\\Premijer manager BiH - rezervna kopija`.
+Jedna skripta za Windows. Instalira ili ažurira igru na zadnje izdanje, prvi put (i nakon 60 dana) preuzme grbove, dresove i fotografije stadiona s Wikipedije, pa pokrene igru. Igra te slike uveze sama pri pokretanju i ne gazi ručno ubačene.
+
+Igra se instalira u `%LOCALAPPDATA%\\Programs\\PremijerManagerBiH`, s prečicom na radnoj površini. Sačuvane karijere, baza i slike su u `%APPDATA%\\Premijer manager BiH` i ne diraju se. Prije svakog ažuriranja pravi se rezervna kopija u `%APPDATA%\\Premijer manager BiH - rezervna kopija`. Nakon prve instalacije igra sama osvježava ovu skriptu pored .exe.
 
 ## Lokalno
 

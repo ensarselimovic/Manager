@@ -157,6 +157,11 @@ input[type=text],input[type=number],select,textarea{background:#0b1422;border-co
 .tmenu{display:grid;gap:10px;max-width:340px}.tmenu button,.tbtn{display:flex;gap:10px;align-items:center;justify-content:flex-start;font:700 18px var(--disp);text-transform:uppercase;letter-spacing:.05em;padding:14px 18px;min-height:52px}
 .tbtn{border:1px solid #2a3b52;background:rgba(22,35,58,.85);border-radius:3px;color:var(--ink);cursor:pointer}.tbtn:hover{background:#1d2f4d}
 .thint{font-size:12.5px;color:#8fa0b3}
+.sgn{display:grid;gap:2px;padding:10px 0;align-content:start}.side .sg{display:grid;grid-template-columns:30px 1fr auto;gap:12px;align-items:center;padding:13px 18px;min-height:54px;border-left:5px solid transparent;font:inherit;transition:background .15s,padding-left .15s}.side .sg b{font:700 21px/1 var(--disp);text-transform:uppercase;letter-spacing:.04em}.side .sg .ic{color:#6f86a3}
+.side .sg:hover{background:linear-gradient(90deg,rgba(246,194,28,.14),rgba(246,194,28,0));padding-left:24px}.side .sg.on{background:linear-gradient(90deg,rgba(246,194,28,.2),rgba(246,194,28,0));border-left-color:var(--gold);color:#fff}.side .sg.on .ic{color:var(--gold)}
+.sgi{display:grid;padding:2px 0 8px;animation:sgin .25s ease-out}.side .sgi button{padding:8px 16px 8px 65px;min-height:36px;font:500 15px var(--body);color:#b9c6d4;border-left:5px solid transparent}.side .sgi button.on{background:none;color:var(--gold);font-weight:600;border-left-color:transparent}.side .sgi button:hover{color:#fff;background:none}
+@keyframes sgin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.sgf{position:sticky;bottom:0;display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#1c2a3c;border-top:1px solid #1c2a3c}.side .sgf button{background:#070c13;justify-content:center;gap:8px;font:600 13px var(--disp);text-transform:uppercase;letter-spacing:.05em;color:#9fb0c3;padding:12px 6px}.side .sgf button:hover{color:#fff}.side{display:grid;grid-template-rows:auto 1fr auto}
 .title.t2{display:grid;grid-template-columns:minmax(360px,520px) 1fr;align-items:stretch;padding:0;background:linear-gradient(90deg,rgba(4,8,15,.96) 0,rgba(4,8,15,.86) 28%,rgba(4,8,15,.25) 62%,rgba(4,8,15,0) 100%)}
 .t2col{display:grid;grid-template-rows:auto 1fr auto;gap:26px;padding:7vh 0 4vh 5vw;pointer-events:auto;min-height:100vh}.t2col header h1{font-size:clamp(48px,5.4vw,92px);line-height:.88;font-weight:700;margin-top:8px}
 .t2menu{display:grid;gap:4px;align-content:center}.t2i{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:center;text-align:left;background:none;border:0;border-left:5px solid transparent;border-radius:0;padding:14px 18px;color:#dfe7ef;cursor:pointer;opacity:0;transform:translateX(-46px);animation:t2in .55s cubic-bezier(.2,.9,.2,1) forwards;transition:background .15s,border-color .15s,padding-left .15s}
@@ -246,15 +251,15 @@ function skip(e){if(!canSkip)return;if(el.classList.contains('film')){T.forEach(
 window.addEventListener('keydown',function(e){if(!done)skip(e);},true);el.addEventListener('click',skip);})();
 </script>
 
-<div id="app"><div class="start"><h1>Premijer <span>manager</span> BiH</h1><p class="mut">Učitavanje igre (verzija 20)...</p></div></div>
+<div id="app"><div class="start"><h1>Premijer <span>manager</span> BiH</h1><p class="mut">Učitavanje igre (verzija 21)...</p></div></div>
 <div id="toast"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
-<script src="data.js?v=20"></script>
-<script src="engine.js?v=20"></script>
-<script src="ui.js?v=20"></script>
-<script src="match.js?v=20"></script>
-<script src="stadium.js?v=20"></script>
+<script src="data.js?v=21"></script>
+<script src="engine.js?v=21"></script>
+<script src="ui.js?v=21"></script>
+<script src="match.js?v=21"></script>
+<script src="stadium.js?v=21"></script>
 </body>
 </html>
