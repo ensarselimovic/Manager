@@ -1,7 +1,7 @@
 {
   "name": "premijer-manager-bih",
   "productName": "Premijer manager BiH",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "description": "Fudbalska menadzerska igra za Premijer ligu BiH",
   "main": "main.js",
   "author": "Ensar",

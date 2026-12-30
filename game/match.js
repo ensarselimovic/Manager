@@ -8,7 +8,7 @@
   const club = s => APP.S.clubs[s ? M.m.a : M.m.h];
 
   function startMatch(m) {
-    M = { m, tab: '2d', run: false, speed: 1, acc: 0, last: 0, phase: 0, t: 0, P: [[], []], ball: { x: 50, y: 50, h: 0 }, holder: null, flight: null, sc: null, evq: [], trail: [], sel: null, raf: 0, flash: 0, celeb: null, note: null, card: null, crowd: null };
+    M = { m, tab: '2d', run: false, speed: 1, mode: 0, acc: 0, last: 0, phase: 0, t: 0, P: [[], []], ball: { x: 50, y: 50, h: 0 }, holder: null, flight: null, sc: null, evq: [], trail: [], sel: null, raf: 0, flash: 0, celeb: null, note: null, card: null, crowd: null };
     APP.UI.match = M;
     for (let s = 0; s < 2; s++) for (let i = 0; i < 11; i++) { const b = base(s, i); M.P[s][i] = { x: b.x, y: b.y, vx: 0, vy: 0, ph: Math.random() * 6.28, face: s ? Math.PI : 0 }; }
     M.intro = M.tab === '3d' ? { t: 0, ph: -1 } : null;
@@ -25,6 +25,8 @@
     body(); head();
     if (host && window.THREE && APP.stadiumSnapshot) APP.stadiumSnapshot(host, APP.S, !m.fr).then(u => { const el = $('#m-stad'); if (u && el && M) { el.style.backgroundImage = 'url(' + u + ')'; el.classList.add('in'); } });
   }
+  // nacin prikaza: [naziv, sekundi po mirnoj minuti, sekundi po kljucnoj akciji]
+  const MODES = [['ključne akcije', .55, 2.9], ['cijela utakmica', 2.4, 2.9], ['brzo', .2, 1.5]];
   const HAS3D = false, SPEEDS = [[.6, 'sporo'], [1, 'normalno'], [2, 'brzo'], [5, 'vrlo brzo']], CAMS = [['tv', 'TV'], ['tv2', 'taktička'], ['gol2', 'iza gola'], ['navijaci', 'navijači'], ['zrak', 'iz zraka'], ['2d', '2D']];
   function head() {
     const m = M.m;
@@ -33,7 +35,7 @@
     ['3d', 'kom', 'stat', 'izm'].forEach(k => { const el = $('#mt-' + k); if (el) el.className = (M.tab === k || (k === '3d' && M.tab === '2d')) ? 'on' : ''; });
     if (M.intro) { $('#m-ctl').innerHTML = `<button class="pri" style="grid-column:1/-1" data-a="mintro">Preskoči uvod</button>`; return; }
     $('#m-ctl').innerHTML = m.done ? `<button class="pri" style="grid-column:1/-1" data-a="mend">Završi utakmicu</button>`
-      : `<button class="pri" data-a="mrun">${M.run ? 'Pauza' : m.min === 0 ? 'Početak' : 'Nastavi'}</button><button data-a="mspeedc">Brzina: ${(SPEEDS.find(x => x[0] === M.speed) || SPEEDS[1])[1]}</button>${HAS3D ? `<button data-a="mcamc">Kamera: ${M.tab === '2d' ? '2D' : (CAMS.find(x => x[0] === (M.view3 || 'tv')) || CAMS[0])[1]}</button>` : ''}<button data-a="mskip">Do kraja</button>`;
+      : `<button class="pri" data-a="mrun">${M.run ? 'Pauza' : m.min === 0 ? 'Početak' : 'Nastavi'}</button><button data-a="mspeedc">Prikaz: ${MODES[M.mode][0]}</button>${HAS3D ? `<button data-a="mcamc">Kamera: ${M.tab === '2d' ? '2D' : (CAMS.find(x => x[0] === (M.view3 || 'tv')) || CAMS[0])[1]}</button>` : ''}<button data-a="mskip">Do kraja</button>`;
   }
   const evLi = e => `<li class="${e.type}"><b>${G.fmtMin(M.m, e.min)}</b><span>${esc(e.text)}</span></li>`;
   function body() {
@@ -69,36 +71,90 @@
   function pickFrom(s, fn) { const a = alive(s).filter(fn); return a.length ? a[Math.floor(Math.random() * a.length)] : -1; }
   const A = (s, x, y) => s ? { x: 100 - x, y: 100 - y } : { x, y };
   const K = (s, i) => s + ':' + i;
-  const BOXA = [[90, 46], [92, 53], [88, 50], [86, 42], [87, 58], [93, 49]], BOXD = [[94, 48], [93, 52], [91, 45], [91, 55], [89, 50], [95, 51], [88, 46]];
-  function buildScript(fr, prev) {
+  const BOXA = [[90, 42], [92, 58], [86, 50], [83, 33], [84, 67]], BOXD = [[94, 46], [95, 56], [89, 35], [89, 64], [85, 42], [86, 58]];
+  function buildScript(fr, prev, rs) {
     const s = fr.side, o = 1 - s, slots = G.FORM[club(s).tactics.form], kind = fr.kind || 'play', type = fr.type;
     const shot = ['goal', 'save', 'miss', 'post', 'block'].includes(type), goal = type === 'goal';
     let end = fr.idx >= 0 ? fr.idx : pickFrom(s, i => i > 0); if (end < 0) end = 0;
-    const same = prev && !prev.dead && prev.side === s && M.holder && M.holder.s === s && M.m.lu[s][M.holder.i];
+    const same = !rs && !(prev && prev.dead) && M.holder && M.holder.s === s && M.m.lu[s][M.holder.i];
+    const setp = ['corner', 'fk', 'fkc', 'pen'].includes(kind), md = MODES[M.mode];
     const ev = [], ov = {};
     const sc = { side: s, type, kind, ev, ov, ptr: 0, shooter: end, runner: end, dead: false, off: null, shotY: type === 'miss' ? (Math.random() < .5 ? rnd(30, 41) : rnd(59, 70)) : type === 'post' ? (Math.random() < .5 ? 44.5 : 55.5) : rnd(45.5, 54.5), over: type === 'miss' && Math.random() < .4 };
+    sc.key = shot || setp || type === 'offside' || !!fr.card || !!fr.box || (kind === 'dribble' && Math.random() < .6) || Math.random() < .07; sc.mini = !sc.key && md[1] < 1;
+    sc.cap = kind === 'corner' ? 'Korner' : kind === 'fk' || kind === 'fkc' ? 'Slobodan udarac' : kind === 'pen' ? 'Penal' : kind === 'counter' ? 'Kontranapad' : '';
     const pass = (t, to, x) => ev.push(Object.assign({ t, k: 'pass', to, d: .09 }, x || {}));
     const other = (...ex) => { const r = pickFrom(s, i => i > 0 && !ex.includes(i)); return r < 0 ? end : r; };
-    const start = deep => { let a = same ? M.holder.i : pickFrom(s, i => i > 0 && slots[i][2] < (deep ? 45 : 60) && i !== end); if (a < 0) a = other(end); if (!same) ev.push({ t: 0, k: 'loose', to: a, d: .09 }); return a; };
+    const near = (n, x, y, ex) => { let bi = -1, bd = 1e9; alive(n).forEach(i => { if (!i || (ex && ex.includes(i))) return; const d = Math.hypot(M.P[n][i].x - x, M.P[n][i].y - y); if (d < bd) { bd = d; bi = i; } }); return bi; };
+    const nt = l => l[Math.floor(Math.random() * l.length)];
+    // ekipa q ima loptu kod igraca h u tacki (x, y) u trenutku t; ako nije ekipa koja napada, gubi je dodavanjem koje presijece najblizi protivnik
+    const hand = (q, h, x, y, t) => {
+      if (q === s) return { a: h, t };
+      const tx = clamp(x + fwd(q) * rnd(14, 26), 8, 92), ty = clamp(y + rnd(-16, 16), 8, 92), it = near(s, tx, ty);
+      if (it < 0) return { a: other(end), t };
+      ev.push({ t: t + .03, k: 'ball', x: tx, y: ty, d: .1, arc: Math.random() < .4 ? 5 : 0, o: 1 }); ov[K(s, it)] = { x: tx, y: ty, sp: 1.9, t1: t + .16, o: 1 };
+      ev.push({ t: t + .14, k: 'take', s, i: it, note: nt(['Presječeno', 'Osvojena lopta', '']), o: 1 }); return { a: it, t: t + .17 };
+    };
+    // otvaranje minute: pocetni udarac, gol-aut, lopta kod golmana, slobodan udarac s mjesta prekrsaja, aut ili borba za loptu u igri
+    const open = () => {
+      const b = M.ball;
+      if (rs && rs.k === 'ko') {
+        const q = rs.s, sl = G.FORM[club(q).tactics.form], fw = alive(q).filter(i => i > 0).sort((u, v) => sl[v][2] - sl[u][2]), kick = fw[0], mate = fw.find(i => i !== kick && sl[i][2] < 70) || fw[1];
+        if (kick == null || mate == null) return { a: other(end), t: 0 };
+        ev.push({ t: 0, k: 'spot', x: 50, y: 50, note: 'Početni udarac', o: 1 }); ov[K(q, kick)] = { x: 50 - fwd(q) * 1.2, y: 50, sp: 2, t1: .09, o: 1 };
+        ev.push({ t: .08, k: 'kick', s: q, to: mate, d: .07, arc: 0, o: 1 }); return hand(q, mate, M.P[q][mate].x, M.P[q][mate].y, .17);
+      }
+      if (rs && (rs.k === 'gk' || rs.k === 'hand')) {
+        const q = rs.s, gx = q ? 94.5 : 5.5, gy = rs.k === 'gk' ? (Math.random() < .5 ? 44 : 56) : clamp(b.y, 42, 58);
+        if (rs.k === 'gk') { ev.push({ t: 0, k: 'spot', x: gx, y: gy, note: 'Gol-aut', o: 1 }); ov[K(q, 0)] = { x: gx - fwd(q) * 1.5, y: gy, sp: 1.6, t1: .1, o: 1 }; }
+        else ev.push({ t: 0, k: 'take', s: q, i: 0, o: 1 });
+        if (q === s && Math.random() < .55) { const d1 = near(q, gx + fwd(q) * 14, gy + (Math.random() < .5 ? -22 : 22)); if (d1 > 0) { ev.push({ t: .1, k: 'kick', s: q, to: d1, d: .08, arc: 0, o: 1 }); return { a: d1, t: .2 }; } }
+        const tx = q ? rnd(38, 52) : rnd(48, 62), ty = rnd(22, 78), it = near(s, tx, ty), ag = near(1 - s, tx, ty);
+        if (it < 0) return { a: other(end), t: 0 };
+        ev.push({ t: .1, k: 'ball', x: tx, y: ty, d: .15, arc: 10, o: 1 }); ov[K(s, it)] = { x: tx, y: ty, sp: 1.9, t1: .28, o: 1 }; if (ag > 0) ov[K(1 - s, ag)] = { x: tx + fwd(s) * 1.6, y: ty + 1, sp: 1.8, t1: .28, o: 1 };
+        ev.push({ t: .26, k: 'take', s, i: it, note: q === s ? '' : nt(['Osvojena lopta', 'Duel u zraku', '']), o: 1 }); return { a: it, t: .29 };
+      }
+      if (rs && (rs.k === 'fk' || rs.k === 'thr')) {
+        const q = rs.s, tk = near(q, rs.x, rs.y); if (tk < 0) return { a: other(end), t: 0 };
+        ev.push({ t: 0, k: 'spot', x: rs.x, y: rs.y, o: 1 }); ov[K(q, tk)] = { x: rs.x - fwd(q) * .8, y: clamp(rs.y, 1.5, 98.5), sp: 1.8, t1: .1, o: 1 };
+        if (rs.k === 'thr') { const m2 = near(q, rs.x + fwd(q) * 6, rs.y < 50 ? 16 : 84, [tk]); if (m2 > 0) { ev.push({ t: .1, k: 'kick', s: q, to: m2, d: .07, arc: 3, o: 1 }); return hand(q, m2, M.P[q][m2].x, M.P[q][m2].y, .2); } }
+        ev.push({ t: .09, k: 'take', s: q, i: tk, o: 1 }); return hand(q, tk, rs.x, rs.y, .1);
+      }
+      if (same) return { a: M.holder.i, t: 0 };
+      // lopta je kod protivnika ili nicija: najblizi igrac je osvaja
+      const it = near(s, b.x, b.y, [end]), opp = M.holder && M.holder.s === o;
+      if (it < 0) return { a: other(end), t: 0 };
+      ov[K(s, it)] = { f: () => ({ x: M.ball.x, y: M.ball.y }), sp: 1.9, t1: .11, o: 1 };
+      ev.push({ t: .1, k: 'take', s, i: it, note: opp && Math.random() < .45 ? nt(['Oduzeta lopta', 'Presječeno']) : '', o: 1 }); return { a: it, t: .12 };
+    };
+    let opened = null, tO = 0;
+    const start = () => { if (opened == null) { const r = open(); opened = r.a; tO = r.t; } return opened; };
     const boxUp = (exA) => { // raspored u sesnaestercu za prekide
       const at = alive(s).filter(i => i > 0 && !exA.includes(i)).sort((p, q) => slots[q][2] - slots[p][2]); if (at.includes(end)) { at.splice(at.indexOf(end), 1); at.unshift(end); }
-      at.slice(0, 6).forEach((i, k) => ov[K(s, i)] = Object.assign(A(s, BOXA[k][0], BOXA[k][1]), { sp: 1.3 }));
-      const os = G.FORM[club(o).tactics.form]; alive(o).filter(i => i > 0).sort((p, q) => os[p][2] - os[q][2]).slice(0, 7).forEach((i, k) => ov[K(o, i)] = Object.assign(A(s, BOXD[k][0], BOXD[k][1]), { sp: 1.3 }));
+      at.slice(0, BOXA.length).forEach((i, k) => ov[K(s, i)] = Object.assign(A(s, BOXA[k][0], BOXA[k][1]), { sp: 1.3 }));
+      const os = G.FORM[club(o).tactics.form]; alive(o).filter(i => i > 0).sort((p, q) => os[p][2] - os[q][2]).slice(0, BOXD.length).forEach((i, k) => ov[K(o, i)] = Object.assign(A(s, BOXD[k][0], BOXD[k][1]), { sp: 1.3 }));
     };
     const defIdx = fr.def >= 0 && M.m.lu[o][fr.def] ? fr.def : pickFrom(o, i => i > 0);
     let tShot = .7;
-    if (kind === 'corner' || kind === 'fkc') {
+    // gdje je bio prekrsaj: slobodan udarac se izvodi s tog mjesta ako je u opasnoj zoni
+    const pf = prev && prev.dead && prev.off == null && prev.side === s ? { x: s ? 100 - M.ball.x : M.ball.x, y: s ? 100 - M.ball.y : M.ball.y } : null;
+    if (sc.mini) {
+      // sat tece: jedna radnja po minuti
+      const a = start(); let has = a;
+      if (a !== end && type !== 'foul') { ev.push({ t: .3, k: 'pass', to: end, d: .28 }); has = end; }
+      if (type === 'lost' && defIdx >= 0) ev.push({ t: .78, k: 'take', s: o, i: defIdx });
+      if (type === 'foul') { ev.push({ t: .5, k: 'stop', note: 'Prekršaj' }); sc.dead = true; }
+    } else if (kind === 'corner' || kind === 'fkc') {
       const taker = fr.idx2 >= 0 && fr.idx2 !== end ? fr.idx2 : other(end), cy = Math.random() < .5 ? 1.2 : 98.8, fy = rnd(30, 70);
-      const spot = kind === 'corner' ? { x: A(s, 99.2, 0).x, y: cy } : A(s, 70, fy);
+      const far = kind === 'fkc' && pf && pf.x > 52 && pf.x < 82, spot = kind === 'corner' ? { x: A(s, 99.2, 0).x, y: cy } : far ? A(s, pf.x, pf.y) : A(s, 70, fy); sc.cut = !far;
       ev.push({ t: 0, k: 'spot', x: spot.x, y: spot.y }); ov[K(s, taker)] = { x: spot.x - fwd(s) * 1.2, y: clamp(spot.y, 2, 98), sp: 1.4 }; boxUp([taker]);
       ev.push({ t: .5, k: 'kick', to: end, arc: 7, d: .13, from: taker }); tShot = .665;
       if (!shot) ev.push({ t: .665, k: 'take', s: o, i: defIdx, note: 'Izbijeno', clear: true });
     } else if (kind === 'fk') {
-      const fy = rnd(36, 64), spot = A(s, 76, fy); ev.push({ t: 0, k: 'spot', x: spot.x, y: spot.y }); ov[K(s, end)] = Object.assign(A(s, 72.5, fy + 1.5), { sp: 1.3 });
-      alive(o).filter(i => i > 0).sort((p, q) => Math.hypot(M.P[o][p].x - spot.x, M.P[o][p].y - spot.y) - Math.hypot(M.P[o][q].x - spot.x, M.P[o][q].y - spot.y)).slice(0, 4).forEach((i, k) => ov[K(o, i)] = Object.assign(A(s, 85.5, 50 + (fy - 50) * .55 + (k - 1.5) * 2.6), { sp: 1.4 }));
+      const use = pf && pf.x > 64 && pf.x < 83 && pf.y > 20 && pf.y < 80, fx = use ? pf.x : 76, fy = use ? pf.y : rnd(36, 64), spot = A(s, fx, fy); sc.cut = !use; ev.push({ t: 0, k: 'spot', x: spot.x, y: spot.y }); ov[K(s, end)] = Object.assign(A(s, fx - 3.5, fy + 1.5), { sp: 1.3 });
+      alive(o).filter(i => i > 0).sort((p, q) => Math.hypot(M.P[o][p].x - spot.x, M.P[o][p].y - spot.y) - Math.hypot(M.P[o][q].x - spot.x, M.P[o][q].y - spot.y)).slice(0, 4).forEach((i, k) => ov[K(o, i)] = Object.assign(A(s, Math.min(93, fx + 9.5), 50 + (fy - 50) * .55 + (k - 1.5) * 2.6), { sp: 1.4 }));
       tShot = .6; sc.arc = 5;
     } else if (kind === 'pen') {
-      const spot = A(s, 89, 50); ev.push({ t: 0, k: 'spot', x: spot.x, y: spot.y }); ov[K(s, end)] = Object.assign(A(s, 85, 51), { sp: 1.2, t1: .58 });
+      const spot = A(s, 89, 50); sc.cut = true; ev.push({ t: 0, k: 'spot', x: spot.x, y: spot.y }); ov[K(s, end)] = Object.assign(A(s, 85, 51), { sp: 1.2, t1: .58 });
       let k = 0; for (const n of [s, o]) alive(n).forEach(i => { if (i === 0 || (n === s && i === end)) return; ov[K(n, i)] = Object.assign(A(s, 79.5 - (k % 3) * 1.6, 24 + (k * 2.7) % 52), { sp: 1.4 }); k++; });
       tShot = .62;
     } else if (kind === 'cross') {
@@ -114,7 +170,7 @@
       if (a !== mid) pass(.2, mid); pass(.42, end); tShot = .62;
     } else if (kind === 'dribble') {
       const a = start(); if (a !== end) pass(.14, end);
-      const ty = rnd(40, 60), ph = Math.random() * 6; ov[K(s, end)] = { t0: .26, sp: 1.05, f: t => { const p = A(s, 60 + (t - .26) * 62, ty); p.y += Math.sin(t * 26 + ph) * 6; return p; } };
+      const ty = rnd(40, 60), ph = Math.random() * 6; ov[K(s, end)] = { t0: .26, sp: 1.05, f: t => { const p = A(s, 60 + (t - .26) * (fr.box ? 84 : 62), ty); p.y += Math.sin(t * 26 + ph) * (fr.box ? 3 : 6); return p; } };
       if (defIdx >= 0) ov[K(o, defIdx)] = { t0: .2, sp: 1.5, f: () => ({ x: M.ball.x + fwd(s) * 3, y: M.ball.y + Math.sin(M.t * 5) * 1.5 }) };
       if (type === 'lost') ev.push({ t: .6, k: 'take', s: o, i: defIdx, note: 'Oduzeta lopta' });
       if (type === 'foul') { ev.push({ t: .6, k: 'stop', note: fr.box ? 'PENAL!' : 'Prekršaj' }); sc.dead = true; }
@@ -130,10 +186,14 @@
     } else {
       const a = start(), n = 2 + Math.floor(Math.random() * 3); let last = a;
       for (let k = 0; k < n; k++) { const to = k === n - 1 && fr.idx >= 0 ? end : other(last); if (to !== last) { pass(.14 + (k + rnd(.1, .6)) * (.72 / n), to, Math.random() < .2 ? { arc: 5, d: .13 } : null); last = to; } }
-      if (type === 'lost' && defIdx >= 0) ev.push({ t: .82, k: 'take', s: o, i: defIdx, note: Math.random() < .4 ? 'Presječeno' : '' });
+      const fkNext = M.m.setp && M.m.setp.side === s && M.m.setp.kind === 'fk';
+      if (type === 'foul' && fkNext) { const z = A(s, rnd(70, 79), rnd(30, 70)); ov[K(s, last)] = { x: z.x, y: z.y, sp: 1.6, t0: .5 }; }
+      if (type === 'lost' && defIdx >= 0) { ev.push({ t: .82, k: 'take', s: o, i: defIdx, note: Math.random() < .4 ? 'Presječeno' : '' }); if (Math.random() < .3) { const oy = M.P[o][defIdx].y < 50 ? -1.2 : 101.2; ev.push({ t: .86, k: 'ball', x: clamp(M.P[o][defIdx].x + fwd(o) * rnd(4, 14), 4, 96), y: oy, d: .07, arc: 3 }); ev.push({ t: .94, k: 'out', s }); } }
+      else if (type === 'play' && Math.random() < .22) { const lp = M.P[s][last], oy = lp.y < 50 ? -1.2 : 101.2; ev.push({ t: .84, k: 'ball', x: clamp(lp.x + fwd(s) * rnd(6, 16), 4, 96), y: oy, d: .07, arc: 2 }); ev.push({ t: .92, k: 'out', s: o }); }
       if (type === 'foul') { ev.push({ t: .78, k: 'stop', note: 'Prekršaj' }); sc.dead = true; }
     }
     if (shot) ev.push({ t: tShot, k: 'shot', type, d: goal ? .05 : 0 });
+    if (tO > 0) { const q = 1 - tO; for (const e of ev) if (!e.o) e.t = tO + e.t * q; for (const k in ov) { const v = ov[k]; if (v.o) continue; if (v.t0) v.t0 = tO + v.t0 * q; if (v.t1) v.t1 = tO + v.t1 * q; if (v.f) { const f = v.f; v.f = t => f(Math.max(0, (t - tO) / q)); } } }
     if (goal) for (const e of ev) e.t *= .46;
     if (goal) for (const k in ov) { if (ov[k].t0) ov[k].t0 *= .46; if (ov[k].t1) ov[k].t1 *= .46; if (ov[k].f) { const f = ov[k].f; ov[k].f = t => f(t / .46); } }
     ev.sort((x, y) => x.t - y.t);
@@ -142,12 +202,14 @@
   function flyTo(e, tx, ty, d, arc, extra) { const b = M.ball; M.flight = Object.assign({ x0: b.x, y0: b.y, t0: e.t, t1: e.t + d, tx, ty, arc: arc || 0 }, extra || {}); M.holder = null; }
   function fire(e) {
     const sc = M.sc, s = sc.side, b = M.ball;
-    if (e.k === 'spot') { b.x = e.x; b.y = e.y; b.h = 0; M.holder = null; M.flight = null; M.trail = []; }
+    if (e.k === 'spot') { if (Math.hypot(b.x - e.x, b.y - e.y) > 16) M.cutT = M.t; b.x = e.x; b.y = e.y; b.h = 0; M.holder = null; M.flight = null; M.trail = []; if (e.note) M.note = { t: M.t, txt: e.note, x: clamp(e.x, 14, 86), y: clamp(e.y, 16, 90) }; }
+    if (e.k === 'ball') flyTo(e, e.x, e.y, e.d || .1, e.arc || 0);
+    if (e.k === 'out') { M.flight = null; M.holder = null; sc.out = { s: e.s, x: clamp(b.x, 3, 97), y: b.y < 50 ? .8 : 99.2 }; M.note = { t: M.t, txt: 'Aut', x: clamp(b.x, 10, 90), y: clamp(b.y, 14, 90) }; }
     if (e.k === 'loose' || e.k === 'pass' || e.k === 'kick') {
-      const P = M.P[s][e.to]; if (!P) return;
+      const ps = e.s != null ? e.s : s, P = M.P[ps][e.to]; if (!P) return;
       const dist = Math.hypot(P.x - b.x, P.y - b.y);
-      M.flight = { x0: b.x, y0: b.y, t0: e.t, t1: e.t + e.d * (e.k === 'kick' ? 1 : clamp(dist / 22, .6, 1.8)), to: { s, i: e.to }, arc: e.arc != null ? e.arc : (dist > 30 ? dist * .11 : 0) };
-      M.holder = null; sc.runner = e.to;
+      M.flight = { x0: b.x, y0: b.y, t0: e.t, t1: e.t + e.d * (e.k === 'kick' ? 1 : clamp(dist / 22, .6, 1.8)), to: { s: ps, i: e.to }, arc: e.arc != null ? e.arc : (dist > 30 ? dist * .11 : 0) };
+      M.holder = null; if (ps === s) sc.runner = e.to;
     }
     if (e.k === 'take') { if (e.i >= 0 && M.m.lu[e.s][e.i]) { M.flight = null; M.holder = { s: e.s, i: e.i }; if (e.clear) { const t = A(s, rnd(55, 68), rnd(20, 80)); flyTo(e, t.x, t.y, .14, 8); } } if (e.note) M.note = { t: M.t, txt: e.note, x: b.x, y: b.y }; }
     if (e.k === 'stop') { M.flight = null; M.frozen = true; M.note = { t: M.t, txt: e.note, x: b.x, y: b.y, big: e.note === 'PENAL!' }; if (e.off != null) sc.off = e.off; }
@@ -163,7 +225,7 @@
       M.shotLive = e.type === 'block' ? null : { s: 1 - s, y: ty, type: e.type };
       const sp = APP.S.players[M.m.lu[s][sc.shooter]];
       if (e.type !== 'goal') M.note = { t: M.t, txt: { save: 'Odbrana!', post: 'Stativa!', block: 'Blok', miss: sc.over ? 'Preko gola' : 'Pored gola' }[e.type], x: s ? 12 : 88, y: 50 };
-      if (e.type === 'goal') { M.flash = performance.now(); M.celeb = { s, t: M.t, who: sp ? sp.name : '', cx: s ? 8 : 92, cy: Math.random() < .5 ? 10 : 90 }; }
+      if (e.type === 'goal') { M.flash = performance.now(); M.celeb = { s, t: M.t, who: sp ? sp.name : '', cx: s ? 8 : 92, cy: Math.random() < .5 ? 10 : 90 }; if (s === 0 && !M.m.neutral) firePyro(9); }
     }
   }
   function desired(s, i, t) {
@@ -222,7 +284,13 @@
     M.trail.push([b.x, b.y, M.flight ? 1 : 0]); if (M.trail.length > 10) M.trail.shift();
   }
   // sekunde po minuti utakmice; scenarij s prekidom traje duze jer se na kraju igra zaustavi
-  function tickDur() { const sc = M.sc; return 2.5 / M.speed * (sc && sc.type === 'goal' ? 2 : sc && ['save', 'miss', 'post', 'block'].includes(sc.type) ? 1.35 : 1) * (sc && sc.dead ? 1.5 : 1); }
+  function tickDur() { const sc = M.sc, md = MODES[M.mode]; if (!sc) return md[1]; if (!sc.key) return md[1] * (sc.dead ? 1.6 : 1) * (sc.ko && md[1] < 1 ? 1.8 : 1); return md[2] * (sc.type === 'goal' ? 1.9 : sc.dead ? 1.35 : 1); }
+  // koliko brzo tece vrijeme na terenu: mirne minute se premotavaju, kljucne akcije idu prirodnim tempom
+  function timeScale() { const sc = M.sc; return sc && sc.mini ? 2.2 : M.mode === 2 ? 2 : 1; }
+  // pocetni udarac: obje ekipe na svoju polovinu, kratak rez
+  function kickoffReset() { for (let s = 0; s < 2; s++) for (let i = 0; i < 11; i++) { const bs = base(s, i); Object.assign(M.P[s][i], { x: s ? Math.max(52.5, bs.x) : Math.min(47.5, bs.x), y: bs.y, vx: 0, vy: 0 }); } Object.assign(M.ball, { x: 50, y: 50, h: 0 }); M.holder = null; M.trail = []; M.cutT = M.t; }
+  // bakljada domacih navijaca u 2D prikazu i na slici stadiona
+  function firePyro(d) { M.pyro = { t: M.t, d: d || 8 }; const el = $('#m-stad'); if (el) { el.classList.remove('pyro'); void el.offsetWidth; el.classList.add('pyro'); } }
   function loop(ts) {
     if (!M) return;
     const real = Math.min(.1, (ts - (M.last || ts)) / 1000); M.last = ts;
@@ -230,7 +298,7 @@
     const m = M.m, live = M.run && !m.done, dead = M.sc && M.sc.dead ? 1.5 : 1, dur = tickDur();
     if (live) {
       M.acc += real; M.phase = Math.min(1, M.acc / dur * dead);
-      update(real * Math.min(2.2, M.speed), true);
+      update(real * timeScale(), true);
       if (M.acc >= dur) { M.acc = 0; M.phase = 0; tick(); }
     } else update(real, false);
     if (M.tab === '2d') paint(); else if (M.tab === '3d') paint3d();
@@ -240,11 +308,23 @@
     const m = M.m, n = m.ev.length, prev = M.sc, wasGoal = prev && prev.type === 'goal';
     G.step(APP.S, m);
     M.flight = null; M.shotLive = null; M.frozen = false;
-    if (wasGoal || m.min === 1 || m.min === 46 || m.min === 91 || m.min === 106) { M.ball.x = 50; M.ball.y = 50; M.ball.h = 0; M.holder = null; M.trail = []; if (m.min === 1 || m.min === 46 || m.min === 91) for (let s = 0; s < 2; s++) for (let i = 0; i < 11; i++) { const bs = base(s, i); Object.assign(M.P[s][i], { x: bs.x, y: bs.y, vx: 0, vy: 0 }); } }
-    if (prev && prev.type === 'miss' && !(M.m.frame && ['corner', 'fk', 'fkc', 'pen'].includes(M.m.frame.kind))) { M.ball.x = prev.side ? 5 : 95; M.ball.y = 50; M.holder = { s: 1 - prev.side, i: 0 }; }
-    if (prev && prev.type === 'save') M.holder = { s: 1 - prev.side, i: 0 };
-    const fr = m.frame;
-    M.sc = fr && fr.idx >= 0 ? buildScript(fr, wasGoal ? null : prev) : null;
+    const fr = m.frame, setNext = fr && ['corner', 'fk', 'fkc', 'pen'].includes(fr.kind);
+    // kako se igra nastavlja: pocetni udarac, gol-aut, golman, slobodan udarac s mjesta prekida ili aut
+    let rs = null;
+    if (m.min === 1 || m.min === 46 || m.min === 91 || m.min === 106) rs = { k: 'ko', s: m.min === 46 || m.min === 106 ? 1 : 0 };
+    else if (wasGoal) rs = { k: 'ko', s: 1 - prev.side };
+    else if (prev && !setNext) {
+      if (prev.type === 'miss') rs = { k: 'gk', s: 1 - prev.side };
+      else if (prev.type === 'save') rs = { k: 'hand', s: 1 - prev.side };
+      else if (prev.dead && prev.off != null) rs = { k: 'fk', s: 1 - prev.side, x: clamp(prev.off, 6, 94), y: clamp(M.ball.y, 8, 92) };
+      else if (prev.dead) rs = { k: 'fk', s: prev.side, x: clamp(M.ball.x, 4, 96), y: clamp(M.ball.y, 4, 96) };
+      else if (prev.out) rs = { k: 'thr', s: prev.out.s, x: prev.out.x, y: prev.out.y };
+    }
+    if (rs && rs.k === 'ko') kickoffReset();
+    if (rs && rs.k === 'hand') { M.holder = { s: rs.s, i: 0 }; }
+    M.sc = fr && fr.idx >= 0 ? buildScript(fr, wasGoal ? null : prev, rs) : null;
+    if (M.sc) { M.sc.ko = !!(rs && rs.k === 'ko'); if (M.sc.cut) { M.cutT = M.t; snapSet(M.sc); } M.cap = M.sc.cap ? { t: M.t, txt: M.sc.cap, s: M.sc.side } : null; }
+    if (m.min === 1 && !m.neutral && !m.fr) firePyro(7);
     M.card = fr && fr.card ? { s: fr.card.s, pid: fr.card.pid, c: fr.card.c, t: M.t, x: M.ball.x, y: M.ball.y } : null;
     if (m.sc[0] + m.sc[1] > (M.goals || 0)) { M.goals = m.sc[0] + m.sc[1]; M.pendingScore = true; }
     if (m.half || m.done) { m.half = false; M.run = false; M.sc = null; if (M.pendingScore) showScore(); }
@@ -253,6 +333,8 @@
     M.evn = n; setTimeout(() => { if (!M) return; if (M.m.ev.length > n || M.m.done) { if (M.tab === '2d' || M.tab === '3d') last(); else if (M.tab !== 'izm') body(); } }, M.pendingScore ? tickDur() * 380 : M.sc ? tickDur() * (M.sc.dead ? 480 : 620) : 0);
     if (M.tab === 'stat' && m.min % 5 === 0) body();
   }
+  // rez na prekid: igraci su vec blizu svojih mjesta, kao kad prenos predje na kljucnu akciju
+  function snapSet(sc) { for (const k in sc.ov) { const v = sc.ov[k]; if (v.f || v.t0 || v.x == null) continue; const [s, i] = k.split(':').map(Number), P = M.P[s][i]; if (!P || !M.m.lu[s][i]) continue; const dx = v.x - P.x, dy = v.y - P.y, d = Math.hypot(dx, dy); if (d > 9) { P.x = v.x - dx / d * rnd(4, 8); P.y = clamp(v.y - dy / d * rnd(4, 8), 2, 98); P.vx = P.vy = 0; } } }
   function showScore() { M.pendingScore = false; const m = M.m, el = $('#m-sc'); if (!el) return; el.textContent = m.sc[0] + ':' + m.sc[1] + (m.pens ? ' (' + m.pens[0] + ':' + m.pens[1] + ')' : ''); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 
   // ---------- crtanje ----------
@@ -344,6 +426,17 @@
     g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(X(b.x) + b.h * 1.2, Y(b.y) + r * .3 + b.h * 1.5, bs, bs * .55, 0, 0, 7); g.fill();
     g.beginPath(); g.arc(X(b.x), Y(b.y) - b.h * 2.2, bs, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = '#111'; g.stroke();
     if (M.sc && M.sc.off != null) { g.save(); g.setLineDash([r * .6, r * .5]); g.strokeStyle = '#ffd400'; g.lineWidth = Math.max(2, r * .16); g.beginPath(); g.moveTo(X(M.sc.off), Y(0)); g.lineTo(X(M.sc.off), Y(100)); g.stroke(); g.restore(); }
+    // bakljada domacih navijaca
+    if (M.pyro && M.t - M.pyro.t < M.pyro.d) { const e = M.t - M.pyro.t, D = M.pyro.d, env = Math.min(1, e / .5) * Math.min(1, (D - e) / 2); g.save();
+      for (let k = 0; k < 18; k++) { const top = k % 3 !== 2, fx = W * (.05 + .9 * ((k * .618 + .13) % 1)), fy = top ? band * (.3 + .5 * ((k * .37) % 1)) : H - band * (.3 + .5 * ((k * .37) % 1)), fl = .72 + .28 * Math.sin(M.t * 26 + k * 1.7);
+        for (let j = 0; j < 4; j++) { const q = (e * .3 + j / 4 + k * .11) % 1, sx = fx + Math.sin(k + j * 2.1 + e) * r * 1.1 + q * r * 2, sy = fy + (top ? 1 : -1) * q * band * 1.7, rad = r * (1 + q * 2.1); g.globalAlpha = env * (1 - q) * .24; g.fillStyle = j % 2 ? '#ddd0cb' : '#c7624f'; g.beginPath(); g.arc(sx, sy, rad, 0, 7); g.fill(); }
+        g.globalAlpha = 1; g.globalCompositeOperation = 'lighter'; const R2 = r * 2.8 * fl, gr = g.createRadialGradient(fx, fy, 0, fx, fy, R2); gr.addColorStop(0, 'rgba(255,244,210,' + env + ')'); gr.addColorStop(.22, 'rgba(255,80,34,' + env * .95 + ')'); gr.addColorStop(1, 'rgba(255,30,10,0)'); g.fillStyle = gr; g.beginPath(); g.arc(fx, fy, R2, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; }
+      g.restore(); }
+    // naziv kljucne akcije
+    if (M.cap && M.run && M.t - M.cap.t < 2.4) { const e = M.t - M.cap.t, al = Math.min(1, e * 6) * Math.min(1, (2.4 - e) * 3), tx = M.cap.txt.toUpperCase(), sub = club(M.cap.s).name; g.save(); g.globalAlpha = al; g.font = '700 ' + Math.round(r * 1.7) + 'px Barlow Condensed, Arial Narrow, sans-serif'; const tw = Math.max(g.measureText(tx).width, r * 9) + r * 3, bx = W / 2 - tw / 2, by = band + r * .8, bh = r * 3.5; g.fillStyle = 'rgba(8,14,26,.86)'; g.beginPath(); g.moveTo(bx + r * .7, by); g.lineTo(bx + tw, by); g.lineTo(bx + tw - r * .7, by + bh); g.lineTo(bx, by + bh); g.closePath(); g.fill(); g.fillStyle = '#f6c21c'; g.fillRect(bx + r * .35, by + bh - 3, tw - r * .7, 3); g.fillText(tx, W / 2, by + r * 1.25); g.font = '600 ' + Math.round(r * .95) + 'px Barlow Condensed, Arial Narrow, sans-serif'; g.fillStyle = '#c9d3df'; g.fillText(sub, W / 2, by + r * 2.6); g.restore(); }
+    // premotavanje mirnih minuta
+    if (M.run && M.sc && M.sc.mini) { g.save(); g.font = '700 ' + Math.round(r * 1.15) + 'px Barlow Condensed, Arial Narrow, sans-serif'; g.textAlign = 'right'; g.fillStyle = 'rgba(8,14,26,.7)'; g.fillRect(W - px - r * 5.6, band + r * .5, r * 5.2, r * 1.9); g.fillStyle = '#f6c21c'; g.fillText('▶▶ ' + G.fmtMin(m, m.min), W - px - r * .8, band + r * 1.5); g.restore(); }
+    if (M.cutT != null && M.t - M.cutT < .32) { g.fillStyle = 'rgba(6,10,18,' + ((1 - (M.t - M.cutT) / .32) * .8).toFixed(3) + ')'; g.fillRect(0, band, W, H - 2 * band); }
     // poruke na terenu
     if (M.note && M.t - M.note.t < 1.5) { const al = 1 - (M.t - M.note.t) / 1.5; g.globalAlpha = Math.min(1, al * 2); g.font = '700 ' + Math.round(r * (M.note.big ? 2.6 : 1.5)) + 'px Barlow Condensed, Arial Narrow, sans-serif'; g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.65)'; const nx = clamp(X(M.note.x), W * .16, W * .84), ny = Y(M.note.y) - r * 3 - (1 - al) * r * 2; g.strokeText(M.note.txt, nx, ny); g.fillStyle = '#fff'; g.fillText(M.note.txt, nx, ny); g.globalAlpha = 1; }
     if (cel) { const t = (M.t - M.celeb.t) / 2.6, sc = 1 + Math.sin(Math.min(1, t * 4) * Math.PI / 2) * .35; g.save(); g.globalAlpha = t > .8 ? (1 - t) * 5 : 1; g.fillStyle = 'rgba(8,18,36,.62)'; g.fillRect(0, H * .34, W, H * .32); g.font = '700 ' + Math.round(H * .15 * sc) + 'px Barlow Condensed, Arial Narrow, sans-serif'; g.fillStyle = '#f6c21c'; g.fillText('GOL!', W / 2, H * .47); g.font = '600 ' + Math.round(H * .055) + 'px Barlow Condensed, Arial Narrow, sans-serif'; g.fillStyle = '#fff'; g.fillText(M.celeb.who + ' · ' + club(M.celeb.s).name, W / 2, H * .6); g.restore(); }
@@ -353,7 +446,7 @@
   const MA = {
     mview(d) { M.view3 = d.v; if (APP.stadiumView(d.v) === false) APP.toast('Ovaj pogled nije dostupan.'); }, mnight() { M.night = !M.night; APP.stadiumSetNight(M.night); },
     mintro() { endIntro(false); },
-    mspeedc() { const i = SPEEDS.findIndex(x => x[0] === M.speed); M.speed = SPEEDS[(i + 1) % SPEEDS.length][0]; head(); },
+    mspeedc() { M.mode = (M.mode + 1) % MODES.length; head(); },
     mcamc() { let i = CAMS.findIndex(x => x[0] === (M.tab === '2d' ? '2d' : (M.view3 || 'tv'))); const k = CAMS[(i + 1) % CAMS.length][0]; if (k === '2d') return MA.mtab({ v: '2d' }); M.view3 = k; if (M.tab !== '3d') MA.mtab({ v: '3d' }); else if (APP.stadiumView(k) === false) return MA.mcamc(); head(); },
     mtab(d) { if (M.intro) endIntro(false); if (M.tab === '3d' && d.v !== '3d' && APP.disposeStadium) APP.disposeStadium(); M.ovKey = null; M.tab = d.v; if (d.v === 'izm') M.run = false; M.sel = null; body(); head(); },
     mrun() { M.run = !M.run; if (M.run && M.tab === 'izm') { M.tab = '2d'; body(); } if (M.run && M.m.min === 0 && !M.sc) { M.acc = 1e9; } head(); },
@@ -366,6 +459,6 @@
       G.playWeek(S, m); APP.UI.rd = null; APP.UI.view = 'home'; APP.UI.drawer = false; APP.UI.modal = { t: 'results', wk }; APP.save(); APP.render(); window.scrollTo(0, 0);
     }
   };
-  document.addEventListener('keydown', e => { if (!M || e.target.matches('input,textarea,select')) return; if (e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (M.intro) endIntro(false); else if (!M.m.done) MA.mrun(); } else if (e.key === 'c' || e.key === 'C') MA.mcamc(); else if (e.key === '+' || e.key === '=') MA.mspeedc(); }, true);
+  document.addEventListener('keydown', e => { if (!M || e.target.matches('input,textarea,select')) return; if (e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (M.intro) endIntro(false); else if (!M.m.done) MA.mrun(); } else if (e.key === '+' || e.key === '=') MA.mspeedc(); }, true);
   APP.MA = MA; APP.startMatch = startMatch; APP.matchRefresh = () => { if (M) body(); };
 })();
