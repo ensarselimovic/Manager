@@ -47,12 +47,12 @@
     if (M.tab === 'stat') {
       const tot = m.st[0].pos + m.st[1].pos || 1, p0 = Math.round(m.st[0].pos / tot * 100);
       const rows = [['Posjed', p0 + '%', (100 - p0) + '%'], ['Šutevi', m.st[0].sh, m.st[1].sh], ['U okvir', m.st[0].on, m.st[1].on], ['Korneri', m.st[0].co, m.st[1].co], ['Ofsajdi', m.st[0].off, m.st[1].off], ['Uspješni driblinzi', m.st[0].dr, m.st[1].dr], ['Oduzete lopte', m.st[0].tk, m.st[1].tk], ['Prekršaji', m.st[0].fo, m.st[1].fo], ['Žuti kartoni', m.st[0].yc, m.st[1].yc], ['Crveni kartoni', m.st[0].rc, m.st[1].rc], ['Izmjene', m.subs[0] + '/5', m.subs[1] + '/5']];
-      const us = m.user, slots = G.FORM[club(us).tactics.form];
+      const us = m.user, slots = G.slots(club(us).tactics);
       b.innerHTML = `<div class="card"><table class="stt">${rows.map(r => `<tr><td><b>${r[1]}</b></td><td class="k">${r[0]}</td><td><b>${r[2]}</b></td></tr>`).join('')}</table>${m.att ? `<p class="mut sm" style="margin:0;text-align:center">Gledalaca: ${m.att.toLocaleString('de-DE')}</p>` : ''}</div>
       <div class="card flush"><div class="sect">Ocjene tvojih igrača</div>${m.lu[us].map((pid, i) => { const p = S.players[pid]; return p ? `<div class="prow"><span class="tag">${slots[i][0]}</span><span class="num">${p.num}</span><span class="nm">${esc(p.name)}</span><span class="ov">${clamp(m.rat[pid], 3, 10).toFixed(1)}</span>${APP.fitbar(p)}<span></span></div>` : ''; }).join('')}</div>`;
     }
     if (M.tab === 'izm') {
-      const us = m.user, c = club(us), slots = G.FORM[c.tactics.form];
+      const us = m.user, c = club(us), slots = G.slots(c.tactics);
       b.innerHTML = `<p class="mut sm" style="margin:0">Igra je pauzirana. Izaberi igrača na terenu, pa zamjenu s klupe. Iskorišteno ${m.subs[us]}/5.</p>
       <div class="card flush"><div class="sect">Na terenu</div>${m.lu[us].map((pid, i) => { const p = S.players[pid]; return p ? `<div class="prow ${M.sel === i ? 'sel' : ''}" data-a="msel" data-i="${i}" tabindex="0"><span class="tag">${slots[i][0]}</span><span class="num">${p.num}</span><span class="nm">${esc(p.name)}</span><span class="ov">${G.ovr(p)}</span>${APP.fitbar(p)}<span></span></div>` : `<div class="prow"><span class="tag">${slots[i][0]}</span><span></span><span class="nm bad">Bez igrača</span><span></span><span></span><span></span></div>`; }).join('')}
       <div class="sect">Klupa</div>${m.bench[us].map(pid => { const p = S.players[pid]; return `<div class="prow" data-a="msub" data-id="${pid}" tabindex="0"><span class="tag">${p.role}</span><span class="num">${p.num}</span><span class="nm">${esc(p.name)}</span><span class="ov">${G.ovr(p)}</span>${APP.fitbar(p)}<span></span></div>`; }).join('') || '<p class="mut" style="padding:10px;margin:0">Klupa je prazna.</p>'}</div>
@@ -66,14 +66,14 @@
   // ---------- kretanje ----------
   // koordinate terena: x 0..100 po duzini (domaci napadaju udesno), y 0..100 po sirini
   const fwd = s => s ? -1 : 1;
-  function base(s, i) { const sl = G.FORM[club(s).tactics.form][i]; let x = 5 + sl[2] * .46, y = sl[1]; if (s) { x = 100 - x; y = 100 - y; } return { x, y }; }
+  function base(s, i) { const sl = G.slots(club(s).tactics)[i]; let x = 5 + sl[2] * .46, y = sl[1]; if (s) { x = 100 - x; y = 100 - y; } return { x, y }; }
   function alive(s) { const r = []; M.m.lu[s].forEach((pid, i) => { if (pid) r.push(i); }); return r; }
   function pickFrom(s, fn) { const a = alive(s).filter(fn); return a.length ? a[Math.floor(Math.random() * a.length)] : -1; }
   const A = (s, x, y) => s ? { x: 100 - x, y: 100 - y } : { x, y };
   const K = (s, i) => s + ':' + i;
   const BOXA = [[90, 42], [92, 58], [86, 50], [83, 33], [84, 67]], BOXD = [[94, 46], [95, 56], [89, 35], [89, 64], [85, 42], [86, 58]];
   function buildScript(fr, prev, rs) {
-    const s = fr.side, o = 1 - s, slots = G.FORM[club(s).tactics.form], kind = fr.kind || 'play', type = fr.type;
+    const s = fr.side, o = 1 - s, slots = G.slots(club(s).tactics), kind = fr.kind || 'play', type = fr.type;
     const shot = ['goal', 'save', 'miss', 'post', 'block'].includes(type), goal = type === 'goal';
     let end = fr.idx >= 0 ? fr.idx : pickFrom(s, i => i > 0); if (end < 0) end = 0;
     const same = !rs && !(prev && prev.dead) && M.holder && M.holder.s === s && M.m.lu[s][M.holder.i];
@@ -98,7 +98,7 @@
     const open = () => {
       const b = M.ball;
       if (rs && rs.k === 'ko') {
-        const q = rs.s, sl = G.FORM[club(q).tactics.form], fw = alive(q).filter(i => i > 0).sort((u, v) => sl[v][2] - sl[u][2]), kick = fw[0], mate = fw.find(i => i !== kick && sl[i][2] < 70) || fw[1];
+        const q = rs.s, sl = G.slots(club(q).tactics), fw = alive(q).filter(i => i > 0).sort((u, v) => sl[v][2] - sl[u][2]), kick = fw[0], mate = fw.find(i => i !== kick && sl[i][2] < 70) || fw[1];
         if (kick == null || mate == null) return { a: other(end), t: 0 };
         ev.push({ t: 0, k: 'spot', x: 50, y: 50, note: 'Početni udarac', o: 1 }); ov[K(q, kick)] = { x: 50 - fwd(q) * 1.2, y: 50, sp: 2, t1: .09, o: 1 };
         ev.push({ t: .08, k: 'kick', s: q, to: mate, d: .07, arc: 0, o: 1 }); return hand(q, mate, M.P[q][mate].x, M.P[q][mate].y, .17);
@@ -131,7 +131,7 @@
     const boxUp = (exA) => { // raspored u sesnaestercu za prekide
       const at = alive(s).filter(i => i > 0 && !exA.includes(i)).sort((p, q) => slots[q][2] - slots[p][2]); if (at.includes(end)) { at.splice(at.indexOf(end), 1); at.unshift(end); }
       at.slice(0, BOXA.length).forEach((i, k) => ov[K(s, i)] = Object.assign(A(s, BOXA[k][0], BOXA[k][1]), { sp: 1.3 }));
-      const os = G.FORM[club(o).tactics.form]; alive(o).filter(i => i > 0).sort((p, q) => os[p][2] - os[q][2]).slice(0, BOXD.length).forEach((i, k) => ov[K(o, i)] = Object.assign(A(s, BOXD[k][0], BOXD[k][1]), { sp: 1.3 }));
+      const os = G.slots(club(o).tactics); alive(o).filter(i => i > 0).sort((p, q) => os[p][2] - os[q][2]).slice(0, BOXD.length).forEach((i, k) => ov[K(o, i)] = Object.assign(A(s, BOXD[k][0], BOXD[k][1]), { sp: 1.3 }));
     };
     const defIdx = fr.def >= 0 && M.m.lu[o][fr.def] ? fr.def : pickFrom(o, i => i > 0);
     let tShot = .7;
@@ -228,6 +228,7 @@
       if (e.type === 'goal') { M.flash = performance.now(); M.celeb = { s, t: M.t, who: sp ? sp.name : '', cx: s ? 8 : 92, cy: Math.random() < .5 ? 10 : 90 }; if (s === 0 && !M.m.neutral) firePyro(9); }
     }
   }
+  const VDX = { f9: -8, ss: 6, poa: 4, wb: 9, fbd: -6, wm: -5, b2b: 3, dlp: -4, cbp: 3, ten: -2 };
   function desired(s, i, t) {
     const sc = M.sc, b = M.ball, P = M.P[s][i], bs = base(s, i), gk = i === 0, f = fwd(s);
     if (M.celeb && t - M.celeb.t < 2.6) {
@@ -246,8 +247,14 @@
     const att = sc.side === s, bx = s ? 100 - b.x : b.x, depth = (s ? 100 - bs.x : bs.x);
     let dx = depth + (bx - 32) * (att ? .5 : .42) + (att ? 7 : -4);
     if (att && depth > 30) dx += clamp(bx - 50, 0, 30) * .25;
+    // upute igracu se vide i na terenu: ko ostaje nazad, ko ulazi u napad, ko se spusta ili ulazi u sredinu
+    const pi = G.piOf(club(s).tactics, i); let inw = 0;
+    if (pi) { const run = pi.run == null ? 1 : pi.run, dt = pi.d == null ? 1 : pi.d, wd = pi.wide == null ? 1 : pi.wide, vd = VDX[pi.v] || 0;
+      dx += att ? (run - 1) * 7 + (dt - 1) * 5 + vd : Math.min(0, (run - 1) * 3 + (dt - 1) * 3);
+      if (att) inw = wd === 2 || pi.v === 'if' || pi.v === 'ifb' ? .32 : wd === 0 ? -1 : 0; }
     dx = clamp(dx, att ? 12 : 8, depth < 22 ? (att ? 62 : 50) : 96);
     let y = bs.y + (b.y - bs.y) * (att ? .1 : .3), x = s ? 100 - dx : dx, sp = 1;
+    if (inw > 0) y += (50 - y) * inw; else if (inw < 0) y += (bs.y < 50 ? -6 : 6);
     x += Math.sin(t * .9 + P.ph) * 1.1; y += Math.cos(t * .7 + P.ph * 1.7) * 1.5;
     if (M.holder && M.holder.s === s && M.holder.i === i) { x = P.x + f * 5; y = P.y + (50 - P.y) * .04 + Math.sin(t * 2 + P.ph) * 1.5; sp = .75; }
     else if (att && sc.runner === i) { x += f * 7; y += (50 - y) * .12; sp = 1.35; }

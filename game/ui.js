@@ -302,7 +302,7 @@
   }
   // ---------- tim ----------
   function squadView() {
-    const c = me(), slots = G.FORM[c.tactics.form], all = G.squad(S, c.id);
+    const c = me(), slots = G.slots(c.tactics), all = G.squad(S, c.id);
     const inLu = new Set(c.lineup.concat(c.bench));
     const rest = all.filter(p => !inLu.has(p.id)).sort((a, b) => G.ovr(b) - G.ovr(a));
     return `<div class="hd"><h2>${c.tactics.form}</h2><button data-a="auto">Auto sastav</button></div>
@@ -326,12 +326,24 @@
     else c.lineup[i] = pid;
   }
   function pitchSvg(c, click) {
-    const slots = G.FORM[c.tactics.form];
+    const slots = G.slots(c.tactics);
     return `<svg viewBox="0 0 100 126" style="width:100%;max-width:420px;margin:0 auto;display:block;background:var(--pitch);border-radius:3px" role="group" aria-label="Postava na terenu"><g fill="none" stroke="rgba(255,255,255,.7)" stroke-width=".6"><rect x="4" y="4" width="92" height="118"/><line x1="4" y1="63" x2="96" y2="63"/><circle cx="50" cy="63" r="10"/><rect x="28" y="106" width="44" height="16"/><rect x="28" y="4" width="44" height="16"/></g>${slots.map((s, i) => { const p = S.players[c.lineup[i]], x = 8 + s[1] * .84, y = 116 - s[2] * 1.2, fit = p ? G.fitOf(p.role, s[0]) : 0; return `<g class="slot" ${click ? `data-a="slot" data-i="${i}" tabindex="0" role="button" aria-label="${s[0]} ${p ? esc(p.name) : 'prazno'}"` : ''}><circle cx="${x}" cy="${y}" r="5.2" fill="${p ? esc(c.c1) : 'rgba(0,0,0,.35)'}" stroke="${p ? (fit < .9 ? '#f2b705' : esc(c.c2)) : '#fff'}" stroke-width="${p && fit < .9 ? 1.6 : 1}"/><text x="${x}" y="${y + 1.7}" text-anchor="middle" font-size="4.4" font-weight="700" fill="${p ? (lum(c.c1) > .6 ? '#111' : '#fff') : '#fff'}">${p ? p.num || '' : '+'}</text><text x="${x}" y="${y + 9.6}" text-anchor="middle" font-size="3.5" fill="#fff">${p ? esc(p.name.split(' ').slice(-1)[0].slice(0, 11)) : ''}</text><text x="${x}" y="${y - 6.6}" text-anchor="middle" font-size="3" fill="rgba(255,255,255,.75)">${s[0]}${p ? ' ' + G.ovr(p) : ''}</text></g>`; }).join('')}</svg>`;
   }
-  const PHASE = [['U posjedu', ['ment', 'tempo', 'width', 'pass']], ['U tranziciji', ['trans', 'lost']], ['Bez posjeda', ['press', 'line', 'tackle']]];
+  // teren za postavu: igrac se povlaci na drugo mjesto, a pozicija se odredjuje prema mjestu na terenu
+  function tactPitch(c) { const t = c.tactics, slots = G.slots(t), sel = UI.tsel == null ? -1 : UI.tsel;
+    return `<svg class="tpitch" viewBox="0 0 100 126" role="group" aria-label="Postava na terenu"><g fill="none" stroke="rgba(255,255,255,.7)" stroke-width=".6"><rect x="4" y="4" width="92" height="118"/><line x1="4" y1="63" x2="96" y2="63"/><circle cx="50" cy="63" r="10"/><rect x="28" y="106" width="44" height="16"/><rect x="28" y="4" width="44" height="16"/></g>${slots.map((s, i) => { const p = S.players[c.lineup[i]], x = 8 + s[1] * .84, y = 116 - s[2] * 1.2, fit = p ? G.fitOf(p.role, s[0]) : 0, on = i === sel, pi = G.piOf(t, i), d = pi && pi.d != null ? pi.d : 1, moved = !!(t.pos && t.pos[i]);
+      return `<g class="slot${on ? ' on' : ''}${i ? ' drag' : ''}" data-a="tsel" data-i="${i}" data-drag="slot" data-x="${x}" data-y="${y}" tabindex="0" role="button" aria-label="${s[0]} ${p ? esc(p.name) : 'prazno'}">${on ? `<circle cx="${x}" cy="${y}" r="7.6" fill="rgba(246,194,28,.18)" stroke="#f6c21c" stroke-width=".9"/>` : ''}<circle cx="${x}" cy="${y}" r="5.2" fill="${p ? esc(c.c1) : 'rgba(0,0,0,.35)'}" stroke="${p ? (fit < .9 ? '#f2b705' : esc(c.c2)) : '#fff'}" stroke-width="${p && fit < .9 ? 1.6 : 1}"/><text x="${x}" y="${y + 1.7}" text-anchor="middle" font-size="4.4" font-weight="700" fill="${p ? (lum(c.c1) > .6 ? '#111' : '#fff') : '#fff'}">${p ? p.num || '' : '+'}</text><text x="${x}" y="${y + 9.6}" text-anchor="middle" font-size="3.5" fill="#fff">${p ? esc(p.name.split(' ').slice(-1)[0].slice(0, 11)) : ''}</text><text x="${x}" y="${y - 6.6}" text-anchor="middle" font-size="3" fill="${moved ? '#f6c21c' : 'rgba(255,255,255,.75)'}">${s[0]}${p ? ' ' + G.ovr(p) : ''}</text>${d !== 1 ? `<circle cx="${x + 4.6}" cy="${y - 3.6}" r="2" fill="${d === 2 ? '#e0432f' : '#2f7fe0'}" stroke="#fff" stroke-width=".4"/><text x="${x + 4.6}" y="${y - 2.7}" text-anchor="middle" font-size="2.6" font-weight="700" fill="#fff">${d === 2 ? 'N' : 'O'}</text>` : ''}</g>`; }).join('')}</svg>`; }
+  function tactPanel(c, i) { const t = c.tactics, slots = G.slots(t), role = slots[i][0], p = S.players[c.lineup[i]], x = G.piOf(t, i) || {}, vs = G.VAR[G.VGRP[role]], v = G.varOf(t, i, role), moved = !!(t.pos && t.pos[i]), f = p ? G.fitOf(p.role, role) : 0;
+    const seg = (k, opts, cur) => `<div class="seg">${opts.map((o, j) => `<button class="${cur === j ? 'on' : ''}" data-a="pins" data-i="${i}" data-k="${k}" data-v="${j}">${o}</button>`).join('')}</div>`;
+    const pins = role === 'GK' ? G.PINS.filter(q => q.k === 'pass') : G.PINS.filter(q => q.k !== 'wide' || ['LW', 'RW', 'LB', 'RB'].includes(role));
+    return `<div class="card tpan"><div class="hd"><div><h3>${p ? esc(p.name) : 'Prazno mjesto'}</h3><span class="mut sm">${role} · ${G.ROLES[role].n}${p ? ' · ' + (f === 1 ? 'prirodna pozicija' : f >= .9 ? 'može igrati' : 'nije mu pozicija') : ''}${moved ? ' · pomjeren' : ''}</span></div><button data-a="slot" data-i="${i}">${p ? 'Zamijeni igrača' : 'Izaberi igrača'}</button></div>
+      <div class="hd"><span class="sm">Uloga</span></div><div class="vars">${vs.map(q => `<button class="${v.k === q.k ? 'on' : ''}" data-a="pvar" data-i="${i}" data-v="${q.k}"><b>${q.n}</b><span>${q.d}</span></button>`).join('')}</div>
+      ${role === 'GK' ? '' : `<div class="hd"><span class="sm">Zadatak</span></div>${seg('d', G.DUTY, x.d == null ? 1 : x.d)}`}
+      <div class="hd"><span class="sm">Upute igraču</span></div>${pins.map(q => `<div class="pin"><span>${q.n}</span>${seg(q.k, q.o, x[q.k] == null ? (q.def != null ? q.def : 1) : x[q.k])}</div>`).join('')}
+      <div class="g2"><button data-a="posReset" data-i="${i}" ${moved ? '' : 'disabled'}>Vrati na mjesto iz formacije</button><button data-a="piReset" data-i="${i}" ${G.piOf(t, i) ? '' : 'disabled'}>Obriši upute</button></div></div>`; }
+  const PHASE = [['Mentalitet', ['ment']], ['Izgradnja napada', ['build', 'pass', 'tempo', 'width', 'focus']], ['Završnica', ['final', 'cross', 'drib', 'free']], ['U tranziciji', ['trans', 'lost']], ['Bez posjeda', ['press', 'line', 'tackle']]];
   function tacticsControls(c) {
-    return PHASE.map(([n, keys]) => `<h3>${n}</h3>` + keys.map(k => { const t = G.TACT.find(x => x.k === k); return `<div class="card"><div><b>${t.n}</b><div class="mut sm">${t.d}</div></div><div class="seg ${t.o.length > 3 ? 'w' : ''}">${t.o.map((o, i) => `<button class="${c.tactics[t.k] === i ? 'on' : ''}" data-a="tact" data-k="${t.k}" data-v="${i}">${o}</button>`).join('')}</div></div>`; }).join('')).join('');
+    return PHASE.map(([n, keys]) => `<h3>${n}</h3>` + keys.map(k => { const t = G.TACT.find(x => x.k === k); return `<div class="card"><div><b>${t.n}</b><div class="mut sm">${t.d}</div></div><div class="seg ${t.o.length > 3 ? 'w' : ''}">${t.o.map((o, i) => `<button class="${(c.tactics[t.k] == null ? 1 : c.tactics[t.k]) === i ? 'on' : ''}" data-a="tact" data-k="${t.k}" data-v="${i}">${o}</button>`).join('')}</div></div>`; }).join('')).join('');
   }
   const str3 = (c) => { const s = G.strength(S, Object.assign({}, c.tactics, { _capt: c.capt }), c.lineup, false); return [Math.round(s.att), Math.round(s.mid), Math.round(s.def)]; };
   function formOf(cid) { const r = []; for (let i = S.week - 1; i >= 0 && r.length < 5; i--) { const f = S.cal[i].matches.find(x => x.res && (x.h === cid || x.a === cid)); if (!f) continue; const us = f.h === cid ? 0 : 1, d = f.res.sc[us] - f.res.sc[1 - us]; r.push(d > 0 ? 'P' : d < 0 ? 'I' : 'N'); } return r.reverse().join(' ') || '-'; }
@@ -340,8 +352,10 @@
     if (t === 'postava') {
       const s = str3(c), lu = c.lineup.map(id => S.players[id]).filter(Boolean);
       const sel = (id, key) => `<select id="${id}" data-c="role" data-k="${key}"><option value="">Automatski</option>${lu.map(p => `<option value="${p.id}" ${c[key] === p.id ? 'selected' : ''}>${esc(p.name)}${key === 'pen' ? ' (šut ' + p.a.sho + ')' : ''}</option>`).join('')}</select>`;
-      body = `<div class="card"><b>Formacija</b><div class="seg w">${Object.keys(G.FORM).map(f => `<button class="${c.tactics.form === f ? 'on' : ''}" data-a="form" data-v="${f}">${f}</button>`).join('')}</div>${pitchSvg(c, true)}<p class="mut sm" style="margin:0">Dodirni poziciju na terenu za izbor igrača. Žuti obrub znači da igrač nije na svojoj poziciji.</p>
-      <div class="g3"><div class="fact"><b>${s[0]}</b><span>napad</span></div><div class="fact"><b>${s[1]}</b><span>sredina</span></div><div class="fact"><b>${s[2]}</b><span>odbrana</span></div></div></div>
+      const anyPos = c.tactics.pos && Object.keys(c.tactics.pos).length > 0, ts = UI.tsel != null && UI.tsel < 11 ? UI.tsel : null;
+      body = `<div class="tgrid"><div class="card"><b>Formacija</b><div class="seg w">${Object.keys(G.FORM).map(f => `<button class="${c.tactics.form === f ? 'on' : ''}" data-a="form" data-v="${f}">${f}</button>`).join('')}</div>${tactPitch(c)}<p class="mut sm" style="margin:0">Povuci igrača na drugo mjesto: pozicija se mijenja prema mjestu na terenu. Dodirni igrača za ulogu, zadatak i upute. Žuti obrub znači da igrač nije na svojoj poziciji.</p>
+      <div class="g3"><div class="fact"><b>${s[0]}</b><span>napad</span></div><div class="fact"><b>${s[1]}</b><span>sredina</span></div><div class="fact"><b>${s[2]}</b><span>odbrana</span></div></div><button data-a="posReset" ${anyPos ? '' : 'disabled'}>Vrati raspored formacije</button></div>
+      <div>${ts != null ? tactPanel(c, ts) : '<div class="card"><h3>Uloge i upute igračima</h3><p class="mut" style="margin:0">Izaberi igrača na terenu. Svakom možeš odrediti ulogu (npr. golgeter, plejmejker, ofanzivni bek), zadatak (odbrana, podrška, napad) i pojedinačne upute za kretanje, dodavanje, šut i dribling.</p></div>'}</div></div>
       <div class="card"><div class="g2"><label>Kapiten${sel('t-capt', 'capt')}</label><label>Izvođač penala${sel('t-pen', 'pen')}</label></div><p class="mut sm" style="margin:0">Kapiten na terenu daje malu prednost cijelom timu.</p></div>`;
     }
     if (t === 'upute') body = tacticsControls(c);
@@ -417,7 +431,7 @@
     if (m.t === 'player') h = playerModal(m);
     if (m.t === 'results') h = `<h2>${wkName(m.wk)}</h2><table>${m.wk.matches.map(fixRow).join('')}</table><button class="pri" data-a="close">Dalje</button>`;
     if (m.t === 'confirm') h = `<h2>${esc(m.title)}</h2><p style="margin:0">${esc(m.text)}</p><div class="g2"><button data-a="close">Odustani</button><button class="pri" data-a="confirmYes">Potvrdi</button></div>`;
-    if (m.t === 'slot') { const c = me(), role = G.FORM[c.tactics.form][m.i][0], ps = G.squad(S, c.id).filter(G.avail).sort((a, b) => G.eff(b, role) - G.eff(a, role)); const fl = p => { const x = G.fitOf(p.role, role); return x === 1 ? 'prirodna pozicija' : x >= .9 ? 'može igrati' : 'nije mu pozicija'; }; const where = p => { const l = loc(c, p.id); return l[0] === 'L' ? 'u 11' : l[0] === 'B' ? 'klupa' : 'van'; };
+    if (m.t === 'slot') { const c = me(), role = G.slots(c.tactics)[m.i][0], ps = G.squad(S, c.id).filter(G.avail).sort((a, b) => G.eff(b, role) - G.eff(a, role)); const fl = p => { const x = G.fitOf(p.role, role); return x === 1 ? 'prirodna pozicija' : x >= .9 ? 'može igrati' : 'nije mu pozicija'; }; const where = p => { const l = loc(c, p.id); return l[0] === 'L' ? 'u 11' : l[0] === 'B' ? 'klupa' : 'van'; };
       h = `<h2>${role} · ${G.ROLES[role].n}</h2><div class="card flush">${phdr()}${ps.map(p => prow(p, { act: 'slotpick', i: m.i, tag: p.role, sub: fl(p) + ' · ' + where(p) })).join('')}</div><button data-a="close">Zatvori</button>`; }
     return `<div class="modal" data-a="closeBg"><div class="box" role="dialog" aria-modal="true">${h}</div></div>`;
   }
@@ -542,7 +556,12 @@
     slotpick(d) { assignSlot(+d.i, d.id); UI.modal = null; done(); },
     pinfo(d) { UI.modal = { t: 'player', id: d.id }; render(); }, pedit(d) { UI.modal = { t: 'player', id: d.id, edit: true }; render(); },
     ptoggle() { UI.modal.edit = !UI.modal.edit; render(); },
-    form(d) { const c = me(); c.tactics.form = d.v; G.autoLineup(S, c, true); done(); },
+    form(d) { const c = me(); G.setForm(c, d.v); G.autoLineup(S, c, true); UI.tsel = null; done(); },
+    tsel(d) { UI.tsel = +d.i; render(); },
+    pvar(d) { G.setPi(me(), +d.i, 'v', d.v); done(); },
+    pins(d) { G.setPi(me(), +d.i, d.k, +d.v); done(); },
+    posReset(d) { G.resetPos(me(), d.i == null || d.i === '' ? null : +d.i); done(); },
+    piReset(d) { const t = me().tactics; if (t.pi) delete t.pi[+d.i]; done(); },
     tact(d) { me().tactics[d.k] = +d.v; if (UI.match) window.APP.matchRefresh(); else done(); },
     rd(d) { UI.rd = +d.v; render(); }, posf(d) { UI.posF = d.v; render(); },
     bid(d) { const fee = $('#bid-fee') ? +$('#bid-fee').value || 0 : 0, wage = +$('#bid-wage').value || 0; const r = G.bid(S, d.id, fee, wage); if (r.ok) UI.modal = null; else { UI.modal.note = r.msg; if (r.counter) UI.modal.fee = r.counter; else UI.modal.fee = fee; } done(r.ok ? r : null); },
@@ -566,6 +585,11 @@
     import() { const cid = UI.edClub || S.user, n = G.importRoster(S, cid, $('#ed-roster').value, $('#ed-repl').checked); done({ msg: n ? 'Uvezeno igrača: ' + n + '.' : 'Nijedan red nije prepoznat. Format: broj, pozicija, država, ime.' }); },
     imgdel(d) { const k = d.k + ':' + (UI.edClub || S.user); delete IMG[k]; Store.del('img:' + k); render(); }
   };
+  let DRAG = null;
+  document.addEventListener('pointerdown', e => { const g = e.target.closest && e.target.closest('[data-drag="slot"]'); if (!g || !S) return; const i = +g.dataset.i; if (!i) return; DRAG = { g, svg: g.ownerSVGElement, i, x0: e.clientX, y0: e.clientY, bx: +g.dataset.x, by: +g.dataset.y, moved: false }; });
+  document.addEventListener('pointermove', e => { if (!DRAG) return; if (!DRAG.moved && Math.hypot(e.clientX - DRAG.x0, e.clientY - DRAG.y0) < 7) return; DRAG.moved = true; const r = DRAG.svg.getBoundingClientRect(); DRAG.px = Math.max(10, Math.min(90, (e.clientX - r.left) / r.width * 100)); DRAG.py = Math.max(8, Math.min(104, (e.clientY - r.top) / r.height * 126)); DRAG.g.setAttribute('transform', 'translate(' + (DRAG.px - DRAG.bx).toFixed(2) + ' ' + (DRAG.py - DRAG.by).toFixed(2) + ')'); DRAG.g.style.opacity = .85; e.preventDefault(); });
+  const dragEnd = e => { if (!DRAG) return; const D = DRAG; DRAG = null; if (!D.moved || D.px == null || !S || S.sandbox) return; G.setPos(me(), D.i, Math.round((D.px - 8) / .84 / 2) * 2, Math.round((116 - D.py) / 1.2 / 2) * 2); UI.tsel = D.i; UI.dragT = Date.now(); save(); render(); };
+  document.addEventListener('pointerup', dragEnd); document.addEventListener('pointercancel', () => { DRAG = null; });
   document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el) return; const fn = A[el.dataset.a] || (window.APP.MA && window.APP.MA[el.dataset.a]); if (fn) fn(el.dataset, e); });
   document.addEventListener('keydown', e => { if (!S && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { const its = [...document.querySelectorAll('.t2i')]; if (its.length) { e.preventDefault(); const i = its.indexOf(document.activeElement); its[(i + (e.key === 'ArrowDown' ? 1 : -1) + its.length) % its.length].focus(); } }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.prow[data-a],.slot[data-a]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } if (e.key === 'Escape') { if (UI.modal) { UI.modal = null; render(); } else if (UI.drawer) { UI.drawer = false; render(); } else if (S && !S.sandbox && !UI.match && UI.view !== 'home') A.nav({ v: 'home' }); } if (e.key === ' ' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName) && !e.target.matches('.prow,.slot')) { e.preventDefault(); if (UI.match) { const b = document.querySelector('[data-a="mrun"],[data-a="mend"]'); if (b) b.click(); } else if (UI.modal && UI.modal.t === 'results') { UI.modal = null; render(); } else if (S && !S.sandbox && !UI.modal && !S.intro && !S.summary && !S.sacked) A.next(); } });

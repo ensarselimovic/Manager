@@ -40,11 +40,64 @@
     { k: 'line', n: 'Odbrambena linija', o: ['Duboka', 'Srednja', 'Visoka'], d: 'Visoka linija pomaže sredini, a ranjiva je na brze napadače i kontre.' },
     { k: 'width', n: 'Širina napada', o: ['Kroz sredinu', 'Miješano', 'Po krilima'], d: 'Isplati se igrati tamo gdje su ti bolji igrači.' },
     { k: 'pass', n: 'Dodavanje', o: ['Kratko', 'Miješano', 'Dugo'], d: 'Kratko traži tehniku i dodavanje, dugo traži jakog napadača.' },
+    { k: 'build', n: 'Izgradnja od golmana', o: ['Kratko preko štopera', 'Miješano', 'Dugo ispucavanje'], d: 'Kratka izgradnja traži dobre dodavače pozadi i ranjiva je na visok presing. Dugo ispucavanje traži jakog napadača.' },
+    { k: 'focus', n: 'Strana napada', o: ['Lijeva', 'Obje', 'Desna'], d: 'Akcije češće idu preko izabrane strane. Isplati se tamo gdje su ti bolji bek i krilo.' },
+    { k: 'final', n: 'Završnica', o: ['Strpljivo do čiste šanse', 'Miješano', 'Šut čim se ukaže prilika'], d: 'Strpljiva igra daje manje, ali boljih šansi. Rani šutevi daju više pokušaja slabijeg kvaliteta.' },
+    { k: 'cross', n: 'Centaršutevi', o: ['Niski i oštri', 'Miješano', 'Visoki'], d: 'Visoke lopte traže snažnog napadača, niske brze igrače.' },
+    { k: 'drib', n: 'Dribling', o: ['Rjeđe', 'Po situaciji', 'Češće'], d: 'Više igre jedan na jedan. Uspjeh zavisi od tehnike i brzine tvojih igrača.' },
+    { k: 'free', n: 'Sloboda igrača', o: ['Disciplina', 'Uravnoteženo', 'Kreativna sloboda'], d: 'Disciplina čuva raspored u odbrani, sloboda donosi više proboja i prodora uz slabiju odbranu.' },
     { k: 'trans', n: 'Kad osvojimo loptu', o: ['Strpljiva izgradnja', 'Kontranapad'], d: 'Kontra daje manje posjeda, ali opasnije šanse protiv visoke linije.' },
     { k: 'lost', n: 'Kad izgubimo loptu', o: ['Povlačenje u blok', 'Kontrapresing'], d: 'Kontrapresing pojačava sredinu i troši kondiciju, blok čuva odbranu.' },
     { k: 'tackle', n: 'Startovi', o: ['Čisto', 'Oštro'], d: 'Oštri startovi pomažu odbrani uz više kartona.' }
   ];
-  const DEF_T = { form: '4-4-2', ment: 2, tempo: 1, press: 1, line: 1, width: 1, pass: 1, trans: 0, lost: 0, tackle: 0 };
+  const DEF_T = { form: '4-4-2', ment: 2, tempo: 1, press: 1, line: 1, width: 1, pass: 1, trans: 0, lost: 0, tackle: 0, build: 1, focus: 1, final: 1, cross: 1, drib: 1, free: 1 };
+  const tv = (t, k) => t[k] == null ? 1 : t[k];
+  // uloge po poziciji: c = pomak doprinosa [napad, sredina, odbrana], w = osobine koje uloga trazi, sh/as/cr/fo = koliko cesto sutira, asistira, centrira, pravi prekrsaje
+  const VAR = {
+    GK: [{ k: 'gk', n: 'Golman', d: 'Ostaje na liniji i čuva gol.' }, { k: 'gks', n: 'Golman-libero', d: 'Izlazi daleko iz gola. Pomaže protiv lopti iza visoke linije, a ranjiviji je na udarce s distance.', sw: 1 }],
+    CB: [{ k: 'cb', n: 'Štoper', d: 'Čuva zonu, dobija duele i izbija.' }, { k: 'cbp', n: 'Štoper graditelj', d: 'Iznosi loptu i otvara igru. Traži dodavanje i tehniku.', c: [0, .12, -.08], w: { def: .4, pas: .3, tec: .15, phy: .15 }, as: 1.2 }, { k: 'cbs', n: 'Čistač', d: 'Bez rizika: samo odbrana i izbijanje.', c: [0, -.06, .1], w: { def: .55, phy: .3, pac: .15 } }],
+    FB: [{ k: 'fb', n: 'Bek', d: 'Uravnotežen: brani i povremeno se priključi.' }, { k: 'wb', n: 'Ofanzivni bek', d: 'Stalno se priključuje napadu po boku. Ostavlja prostor iza sebe.', c: [.15, .08, -.2], w: { pac: .3, pas: .25, def: .2, tec: .15, phy: .1 }, cr: 1.5 }, { k: 'fbd', n: 'Defanzivni bek', d: 'Ne prelazi centar, čuva svoju stranu.', c: [-.1, -.05, .15], w: { def: .5, phy: .2, pac: .2, pas: .1 }, cr: .5 }, { k: 'ifb', n: 'Uvučeni bek', d: 'U posjedu ulazi u sredinu kao dodatni vezni.', c: [-.05, .2, -.1], w: { pas: .35, def: .3, tec: .2, phy: .15 }, cr: .5 }],
+    DM: [{ k: 'dm', n: 'Zadnji vezni', d: 'Štiti odbranu i jednostavno dodaje.' }, { k: 'bwm', n: 'Razbijač', d: 'Agresivno oduzima lopte. Više prekršaja.', c: [-.03, -.1, .15], w: { def: .5, phy: .3, pas: .1, pac: .1 }, fo: 1.4 }, { k: 'dlp', n: 'Organizator iz dubine', d: 'Diktira igru iz pozadine dugim i kratkim dodavanjima.', c: [.03, .15, -.1], w: { pas: .5, tec: .25, def: .15, phy: .1 }, as: 1.4 }],
+    CM: [{ k: 'cm', n: 'Centralni vezni', d: 'Uravnotežen vezni igrač.' }, { k: 'b2b', n: 'Od šesnaesterca do šesnaesterca', d: 'Trči cijeli teren, pomaže i napadu i odbrani.', c: [.08, -.06, .08], w: { phy: .3, pas: .25, def: .2, pac: .15, sho: .1 } }, { k: 'pm', n: 'Plejmejker', d: 'Sve lopte idu preko njega.', c: [.05, .12, -.08], w: { pas: .45, tec: .35, sho: .1, phy: .1 }, as: 1.5 }, { k: 'bwm', n: 'Razbijač', d: 'Agresivno oduzima lopte. Više prekršaja.', c: [-.05, -.1, .16], w: { def: .5, phy: .3, pas: .1, pac: .1 }, fo: 1.4 }],
+    AM: [{ k: 'am', n: 'Ofanzivni vezni', d: 'Povezuje sredinu i napad.' }, { k: 'ten', n: 'Desetka', d: 'Organizator iza napadača, traži zadnji pas.', c: [-.08, .15, 0], w: { pas: .45, tec: .4, sho: .15 }, as: 1.5, sh: .8 }, { k: 'ss', n: 'Skriveni napadač', d: 'Utrčava u šesnaesterac iz drugog plana.', c: [.2, -.15, 0], w: { sho: .4, pac: .25, tec: .2, pas: .15 }, sh: 1.4 }],
+    WG: [{ k: 'w', n: 'Krilo', d: 'Drži širinu, ide do kraja i centrira.', cr: 1.4 }, { k: 'if', n: 'Krilo koje ulazi u sredinu', d: 'Ulazi prema golu i šutira.', c: [.12, -.08, 0], w: { sho: .3, tec: .3, pac: .3, pas: .1 }, sh: 1.35, cr: .6 }, { k: 'wm', n: 'Bočni vezni', d: 'Radi u oba smjera, pomaže beku.', c: [-.2, .12, .15], w: { pas: .3, pac: .25, def: .2, tec: .15, phy: .1 }, sh: .8 }],
+    ST: [{ k: 'st', n: 'Napadač', d: 'Kompletan napadač.' }, { k: 'poa', n: 'Golgeter', d: 'Čeka na liniji ofsajda i završava akcije.', c: [.1, -.08, 0], w: { sho: .6, pac: .25, tec: .15 }, sh: 1.4, as: .6 }, { k: 'tm', n: 'Target', d: 'Prima duge lopte i spušta ih saigračima.', c: [-.05, .1, 0], w: { phy: .45, sho: .3, tec: .15, pas: .1 }, as: 1.2 }, { k: 'f9', n: 'Lažna devetka', d: 'Spušta se u sredinu i otvara prostor krilima.', c: [-.25, .3, 0], w: { tec: .35, pas: .35, sho: .2, pac: .1 }, sh: .75, as: 1.5 }, { k: 'pf', n: 'Presing napadač', d: 'Prvi čovjek presinga, ne da štoperima da grade.', c: [-.08, .06, .1], w: { pac: .3, phy: .3, sho: .3, tec: .1 } }]
+  };
+  const VGRP = { GK: 'GK', CB: 'CB', LB: 'FB', RB: 'FB', DM: 'DM', CM: 'CM', AM: 'AM', LW: 'WG', RW: 'WG', ST: 'ST' };
+  const DUTY = ['Odbrana', 'Podrška', 'Napad'];
+  // pojedinacne upute igracu na poziciji
+  const PINS = [
+    { k: 'run', n: 'Kretanje', o: ['Ostani nazad', 'Po situaciji', 'Ulazi u napad'] },
+    { k: 'wide', n: 'Širina', o: ['Drži se linije', 'Po situaciji', 'Ulazi u sredinu'] },
+    { k: 'pass', n: 'Dodavanje', o: ['Kraće', 'Po situaciji', 'Direktnije'] },
+    { k: 'shot', n: 'Šut', o: ['Rjeđe', 'Po situaciji', 'Češće'] },
+    { k: 'drib', n: 'Dribling', o: ['Manje', 'Po situaciji', 'Više'] },
+    { k: 'mark', n: 'Čuvanje', o: ['Zona', 'Čvrsto uz igrača'], def: 0 }
+  ];
+  // pozicija po mjestu na terenu: x je sirina (0 lijevo, 100 desno), d dubina (0 nas gol, 100 protivnicki)
+  function zoneRole(x, d) { const L = x < 27, Rr = x > 73; if (d < 29) return L ? 'LB' : Rr ? 'RB' : 'CB'; if (d < 43) return x < 21 ? 'LB' : x > 79 ? 'RB' : 'DM'; if (d < 58) return x < 24 ? 'LW' : x > 76 ? 'RW' : 'CM'; if (d < 71) return L ? 'LW' : Rr ? 'RW' : 'AM'; return x < 29 ? 'LW' : x > 71 ? 'RW' : 'ST'; }
+  // raspored s rucno pomjerenim igracima; bez pomjeranja vraca cistu formaciju
+  function slotsOf(t) { const base = FORM[t.form] || FORM['4-4-2'], ps = t.pos; if (!ps) return base; let any = false; for (const k in ps) { any = true; break; } if (!any) return base; return base.map((s, i) => { const q = ps[i]; return i && q ? [zoneRole(q[0], q[1]), q[0], q[1]] : s; }); }
+  const piOf = (t, i) => (t.pi && t.pi[i]) || null;
+  function varOf(t, i, role) { const x = piOf(t, i), l = VAR[VGRP[role]]; return (x && x.v && l.find(v => v.k === x.v)) || l[0]; }
+  const pv = (x, k) => x && x[k] != null ? x[k] : (k === 'mark' ? 0 : 1);
+  // doprinos pozicije napadu, sredini i odbrani nakon uloge, zadatka i uputa
+  function slotC(t, i, role) { const C0 = ROLES[role].c, x = piOf(t, i); if (!x || role === 'GK') return C0; const v = varOf(t, i, role), C = [C0[0], C0[1], C0[2]]; if (v.c) { C[0] += v.c[0]; C[1] += v.c[1]; C[2] += v.c[2]; } const sh = (pv(x, 'd') - 1) * .12 + (pv(x, 'run') - 1) * .06; C[0] += sh; C[2] -= sh; if (pv(x, 'mark')) C[2] += .04; const ps = pv(x, 'pass'); if (ps === 0) C[1] += .03; if (ps === 2) { C[0] += .03; C[1] -= .02; } return [Math.max(0, C[0]), Math.max(.02, C[1]), Math.max(0, C[2])]; }
+  // koliko cesto igrac na poziciji sutira, asistira, centrira, dribla ili pravi prekrsaj
+  function piMul(t, i, role, tag) { let k = 1; const wide = role === 'LW' || role === 'RW' || role === 'LB' || role === 'RB', left = role === 'LW' || role === 'LB', fc = tv(t, 'focus');
+    if ((tag === 'cross' || tag === 'drib') && wide && fc !== 1) k *= (fc === 0) === left ? 1.8 : .6;
+    const x = piOf(t, i); if (!x) return k; const v = varOf(t, i, role);
+    if (tag === 'shot') k *= (v.sh || 1) * [.6, 1, 1.5][pv(x, 'shot')] * [.7, 1, 1.25][pv(x, 'run')] * [.8, 1, 1.2][pv(x, 'd')] * (wide ? [.85, 1, 1.3][pv(x, 'wide')] : 1);
+    else if (tag === 'assist') k *= (v.as || 1) * [1.1, 1, 1.15][pv(x, 'pass')];
+    else if (tag === 'cross') k *= (v.cr || 1) * [1.6, 1, .55][pv(x, 'wide')];
+    else if (tag === 'drib') k *= [.5, 1, 1.6][pv(x, 'drib')] * (v.k === 'if' ? 1.3 : 1);
+    else if (tag === 'foul') k *= (v.fo || 1) * (pv(x, 'mark') ? 1.35 : 1);
+    return k; }
+  // uputa igracu: postavlja ulogu, zadatak ili pojedinacnu uputu; zadana vrijednost se brise da se ne cuva visak
+  function setPi(c, i, k, val) { const t = c.tactics; if (!t.pi) t.pi = {}; const x = t.pi[i] || (t.pi[i] = {}); x[k] = val; const dflt = k === 'v' ? VAR[VGRP[slotsOf(t)[i][0]]][0].k : k === 'mark' ? 0 : 1; if (val === dflt) delete x[k]; if (!Object.keys(x).length) delete t.pi[i]; }
+  function setPos(c, i, x, d) { const t = c.tactics; if (!i) return; if (!t.pos) t.pos = {}; const was = slotsOf(t)[i][0]; t.pos[i] = [clamp(Math.round(x), 4, 96), clamp(Math.round(d), 10, 92)]; if (slotsOf(t)[i][0] !== was && t.pi && t.pi[i]) delete t.pi[i].v; }
+  function resetPos(c, i) { const t = c.tactics; if (!t.pos) return; if (i == null) t.pos = {}; else delete t.pos[i]; if (t.pi) for (const k in t.pi) { const r = slotsOf(t)[k]; if (r && t.pi[k].v && !VAR[VGRP[r[0]]].some(v => v.k === t.pi[k].v)) delete t.pi[k].v; } }
+  function setForm(c, f) { const t = c.tactics, old = slotsOf(t).map(s => s[0]); t.form = f; t.pos = {}; const nw = FORM[f]; if (t.pi) for (const k in t.pi) if (!nw[k] || nw[k][0] !== old[k]) delete t.pi[k]; }
   const FAC = [
     { k: 'trava', n: 'Trava', cost: [120e3, 250e3, 450e3], d: 'Manje povreda i bolja igra dodavanjem.' },
     { k: 'grijanje', n: 'Grijanje terena', cost: [400e3], d: 'Zimske utakmice bez pada posjete.' },
@@ -82,7 +135,7 @@
   const rate = (p, role) => { const w = ROLES[role].w; let s = 0; for (const k in w) s += w[k] * p.a[k]; return s; };
   const ovr = p => Math.round(rate(p, p.role));
   const fitOf = (pr, sr) => pr === sr ? 1 : (pr === 'GK' || sr === 'GK') ? .35 : NEAR[pr].includes(sr) ? .92 : ROLES[pr].pos === ROLES[sr].pos ? .84 : .72;
-  const eff = (p, sr) => (.5 * rate(p, sr) + .5 * rate(p, p.role)) * fitOf(p.role, sr) * (.65 + .35 * p.fit / 100) * (.96 + .08 * p.mor / 100);
+  const eff = (p, sr, w) => { let r = rate(p, sr); if (w) { r = 0; for (const k in w) r += w[k] * p.a[k]; } return (.5 * r + .5 * rate(p, p.role)) * fitOf(p.role, sr) * (.65 + .35 * p.fit / 100) * (.96 + .08 * p.mor / 100); };
   function value(p) {
     const o = ovr(p); const af = p.age <= 21 ? 1.4 : p.age <= 25 ? 1.2 : p.age <= 29 ? 1 : p.age <= 32 ? .6 : .3;
     const pf = 1 + Math.max(0, p.pot - o) * (p.age <= 23 ? .05 : .01);
@@ -217,7 +270,7 @@
   function tlog(S, p, from, to, fee) { S.tlog.unshift({ s: S.season, w: S.week, n: p.name, from: from ? from.name : 'slobodan', to: to.name, fee }); if (S.tlog.length > 50) S.tlog.length = 50; }
 
   function autoLineup(S, c, keep) {
-    const slots = FORM[c.tactics.form];
+    const slots = slotsOf(c.tactics);
     const pool = squad(S, c.id).filter(avail);
     const used = new Set(), lu = new Array(11).fill(null);
     if (keep) c.lineup.forEach((pid, i) => { const p = S.players[pid]; if (i < 11 && p && p.club === c.id && avail(p) && !used.has(pid)) { lu[i] = pid; used.add(pid); } });
@@ -236,11 +289,12 @@
   function lineupOk(S, c) { return c.lineup.length === 11 && c.lineup.every(pid => { const p = S.players[pid]; return p && p.club === c.id && avail(p); }) && new Set(c.lineup).size === 11; }
 
   function strength(S, t, lineup, home) {
-    const slots = FORM[t.form]; let att = 0, mid = 0, def = 0, wa = 0, wm = 0, wd = 0, gk = 30, wing = [], cen = [], pas = [], stPhy = [], pac = [];
+    const slots = slotsOf(t); let att = 0, mid = 0, def = 0, wa = 0, wm = 0, wd = 0, gk = 30, wing = [], cen = [], pas = [], stPhy = [], pac = [], back = [];
     slots.forEach((s, i) => {
-      const C = ROLES[s[0]].c; wa += C[0]; wm += C[1]; wd += C[2];
+      const C = slotC(t, i, s[0]); wa += C[0]; wm += C[1]; wd += C[2];
       const p = S.players[lineup[i]]; if (!p) return;
-      const e = eff(p, s[0]);
+      const e = eff(p, s[0], t.pi && t.pi[i] ? varOf(t, i, s[0]).w : null);
+      if (ROLES[s[0]].pos === 'DF' || s[0] === 'GK') back.push(p.a.pas);
       if (s[0] === 'GK') { gk = e; return; }
       att += e * C[0]; mid += e * C[1]; def += e * C[2];
       (['LW', 'RW', 'LB', 'RB'].includes(s[0]) ? wing : cen).push(e); pas.push(p.a.pas * .5 + p.a.tec * .5);
@@ -254,9 +308,11 @@
     if (t.lost === 1) mid *= 1.02; else def *= 1.02;
     if (t.tackle === 1) def *= 1.02;
     if (t.pass === 0) mid *= 1 + (avg(pas) - 65) * .003; if (t.pass === 2) { att *= 1 + (avg(stPhy) - 65) * .003; mid *= .98; }
+    const bd = tv(t, 'build'), fr2 = tv(t, 'free'); if (bd === 0) mid *= 1 + (avg(back) - 62) * .0025; if (bd === 2) { mid *= .985; att *= 1 + (avg(stPhy) - 65) * .002; }
+    if (fr2 === 0) { def *= 1.015; att *= .99; } if (fr2 === 2) { att *= 1.015; def *= .985; }
     const wd2 = (avg(wing) - avg(cen)) * .003; if (t.width === 2) att *= 1 + wd2; if (t.width === 0) att *= 1 - wd2;
     const h = (home ? 1.04 + (t._atm || 0) * .004 : 1) * (t._capt && lineup.includes(t._capt) ? 1.012 : 1);
-    return { att: Math.max(20, att * h), mid: Math.max(20, mid * h), def: Math.max(20, def * h), gk: gk, pac: avg(pac) };
+    return { att: Math.max(20, att * h), mid: Math.max(20, mid * h), def: Math.max(20, def * h), gk: gk, pac: avg(pac), phy: avg(stPhy), sw: !!(t.pi && t.pi[0] && t.pi[0].v === 'gks') };
   }
 
   function newMatch(S, h, a, o) {
@@ -268,9 +324,9 @@
   }
   const cl = (S, m, s) => S.clubs[s ? m.a : m.h];
   function E(m, side, type, text, x) { m.ev.push(Object.assign({ min: m.min, side, type, text }, x || {})); }
-  function wpick(S, m, s, fn) {
-    const slots = FORM[cl(S, m, s).tactics.form]; let tot = 0; const arr = [];
-    m.lu[s].forEach((pid, i) => { const p = S.players[pid]; if (!p) return; const w = fn(p, slots[i][0], i); if (w > 0) { arr.push([i, w]); tot += w; } });
+  function wpick(S, m, s, fn, tag) {
+    const tt = cl(S, m, s).tactics, slots = slotsOf(tt); let tot = 0; const arr = [];
+    m.lu[s].forEach((pid, i) => { const p = S.players[pid]; if (!p) return; const w = fn(p, slots[i][0], i) * (tag ? piMul(tt, i, slots[i][0], tag) : 1); if (w > 0) { arr.push([i, w]); tot += w; } });
     let r = R() * tot; for (const [i, w] of arr) { r -= w; if (r <= 0) return i; } return arr.length ? arr[0][0] : -1;
   }
   function doSub(S, m, s, idx, inPid, auto) {
@@ -284,7 +340,7 @@
   function aiSubs(S, m, s) {
     if (![58, 66, 74, 80].includes(m.min) && !(m.et && [100, 108].includes(m.min))) return;
     if (m.subs[s] >= 5) return;
-    const slots = FORM[cl(S, m, s).tactics.form]; let wi = -1, wf = 74;
+    const slots = slotsOf(cl(S, m, s).tactics); let wi = -1, wf = 74;
     m.lu[s].forEach((pid, i) => { const p = S.players[pid]; if (p && slots[i][0] !== 'GK' && p.fit < wf) { wf = p.fit; wi = i; } });
     if (wi < 0) return;
     const role = slots[wi][0]; let b = null, bv = eff(S.players[m.lu[s][wi]], role);
@@ -306,7 +362,7 @@
     // prekrsaji i kartoni
     if (R() < .27 * (1 + .25 * T[o].tackle + .1 * (T[o].press - 1))) {
       m.st[o].fo++; fouled = true;
-      const fi = wpick(S, m, o, (p, r) => r === 'GK' ? .05 : 1 + ROLES[r].c[2]); fr.def = fi;
+      const fi = wpick(S, m, o, (p, r) => r === 'GK' ? .05 : 1 + ROLES[r].c[2], 'foul'); fr.def = fi;
       const fp = S.players[m.lu[o][fi]];
       if (fp) {
         const x = R();
@@ -321,8 +377,8 @@
     }
     // napad: razlicite vrste akcija i prekida
     const C = n => cl(S, m, n).name, P = (n, i) => S.players[m.lu[n][i]];
-    let pShot = .23 * Math.pow(st[s].att / st[o].def, 1.5) * [.88, 1, 1.12][T[s].tempo], q = 1;
-    if (T[o].line === 2) q *= 1 + clamp((st[s].pac - 70) * .006, -.06, .12);
+    let pShot = .23 * Math.pow(st[s].att / st[o].def, 1.5) * [.88, 1, 1.12][T[s].tempo] * [.9, 1, 1.12][tv(T[s], 'final')], q = [1.1, 1, .9][tv(T[s], 'final')];
+    if (T[o].line === 2) q *= 1 + clamp((st[s].pac - 70) * .006, -.06, .12) * (st[o].sw ? .5 : 1);
     if (T[o].line === 0) { q *= .92; pShot *= 1.06; }
     const gkp = P(o, 0);
     // zavrsnica: sut igraca si uz kvalitet sanse qq; vraca ishod
@@ -367,21 +423,21 @@
         m.st[s].off++; fr.kind = 'through'; fr.type = 'offside'; fr.idx = ri2; fr.idx2 = ai;
         if (rp && R() < .6) E(m, s, 'info', pick(['Ofsajd: ' + rp.name + ' (' + C(s) + ') je krenuo prerano.', 'Zastavica je gore, ' + rp.name + ' u ofsajdu.']));
       } else {
-        const w = { through: 3, cross: 1.4 + (T[s].width === 2 ? 1.6 : T[s].width === 0 ? -.8 : 0), dribble: 1.5, long: 1 + (T[o].line === 0 ? 1 : 0) + (T[s].pass === 2 ? .3 : 0), counter: T[s].trans === 1 ? 3 : .3 };
+        const fre = tv(T[s], 'free'), w = { through: 3 * [.9, 1, 1.12][fre], cross: 1.4 + (T[s].width === 2 ? 1.6 : T[s].width === 0 ? -.8 : 0), dribble: 1.5 * [.6, 1, 1.5][tv(T[s], 'drib')] * [.8, 1, 1.2][fre], long: 1 + (T[o].line === 0 ? 1 : 0) + (T[s].pass === 2 ? .3 : 0) + (tv(T[s], 'final') === 2 ? .5 : tv(T[s], 'final') === 0 ? -.4 : 0), counter: T[s].trans === 1 ? 3 : .3 };
         let tot = 0; for (const k in w) tot += w[k]; let x = R() * tot, kind = 'through'; for (const k in w) { x -= w[k]; if (x <= 0) { kind = k; break; } }
-        const ai = (si, fn) => wpick(S, m, s, (p, r, i) => r === 'GK' || i === si ? 0 : (fn ? fn(p, r) : (ROLES[r].c[0] + ROLES[r].c[1]) * p.a.pas));
-        if (kind === 'through') { const si = wpick(S, m, s, (p, r) => attW(p, r) * p.a.sho); shoot(si, ai(si), q * 1.05, kind, ''); }
-        else if (kind === 'cross') { const si = wpick(S, m, s, (p, r) => attW(p, r) * p.a.phy * (r === 'ST' ? 1.6 : 1)), ci = ai(si, (p, r) => (['LW', 'RW', 'LB', 'RB'].includes(r) ? 4 : .4) * p.a.pas); shoot(si, ci, q * .9, kind, 'nakon centaršuta', R() < .7); }
-        else if (kind === 'long') { const si = wpick(S, m, s, (p, r) => r === 'GK' ? 0 : (ROLES[r].c[1] + .2) * p.a.sho * p.a.sho); shoot(si, ai(si), q * .5, kind, 'udarcem s distance'); }
-        else if (kind === 'counter') { const si = wpick(S, m, s, (p, r) => attW(p, r) * p.a.pac * p.a.sho); shoot(si, ai(si, (p, r) => (ROLES[r].c[2] + ROLES[r].c[1]) * p.a.pas), q * [.95, 1.1, 1.32][T[o].line] * 1.08, kind, 'nakon brze kontre'); }
+        const ai = (si, fn, tag) => wpick(S, m, s, (p, r, i) => r === 'GK' || i === si ? 0 : (fn ? fn(p, r) : (ROLES[r].c[0] + ROLES[r].c[1]) * p.a.pas), tag || 'assist');
+        if (kind === 'through') { const si = wpick(S, m, s, (p, r) => attW(p, r) * p.a.sho, 'shot'); shoot(si, ai(si), q * 1.05, kind, ''); }
+        else if (kind === 'cross') { const cr = tv(T[s], 'cross'), cf = cr === 2 ? 1 + clamp((st[s].phy - 68) * .006, -.1, .12) : cr === 0 ? 1 + clamp((st[s].pac - 68) * .005, -.08, .1) : 1, si = wpick(S, m, s, (p, r) => attW(p, r) * (cr === 0 ? p.a.pac : p.a.phy) * (r === 'ST' ? 1.6 : 1), 'shot'), ci = ai(si, (p, r) => (['LW', 'RW', 'LB', 'RB'].includes(r) ? 4 : .4) * p.a.pas, 'cross'); shoot(si, ci, q * .9 * cf, kind, 'nakon centaršuta', R() < [.3, .7, .92][cr]); }
+        else if (kind === 'long') { const si = wpick(S, m, s, (p, r) => r === 'GK' ? 0 : (ROLES[r].c[1] + .2) * p.a.sho * p.a.sho, 'shot'); shoot(si, ai(si), q * (st[o].sw ? .6 : .5), kind, 'udarcem s distance'); }
+        else if (kind === 'counter') { const si = wpick(S, m, s, (p, r) => attW(p, r) * p.a.pac * p.a.sho, 'shot'); shoot(si, ai(si, (p, r) => (ROLES[r].c[2] + ROLES[r].c[1]) * p.a.pas), q * [.95, 1.1, st[o].sw ? 1.2 : 1.32][T[o].line] * 1.08, kind, 'nakon brze kontre'); }
         else {
-          const si = wpick(S, m, s, (p, r) => attW(p, r) * p.a.tec * p.a.pac), di = wpick(S, m, o, (p, r) => r === 'GK' ? 0 : ROLES[r].c[2] * p.a.def), sp = P(s, si), dp = P(o, di);
+          const si = wpick(S, m, s, (p, r) => attW(p, r) * p.a.tec * p.a.pac, 'drib'), di = wpick(S, m, o, (p, r) => r === 'GK' ? 0 : ROLES[r].c[2] * p.a.def), sp = P(s, si), dp = P(o, di);
           fr.kind = 'dribble'; fr.idx = si; fr.def = di; fr.idx2 = ai(si);
           if (sp && dp && R() < clamp(.52 + ((sp.a.tec + sp.a.pac) / 2 - dp.a.def) / 70, .25, .8)) { m.rat[sp.id] += .15; m.st[s].dr++; shoot(si, fr.idx2, q * 1.15, 'dribble', 'nakon solo prodora'); if (fr.type !== 'goal' && R() < .35) E(m, s, 'info', sp.name + ' driblingom prolazi ' + dp.name + '.'); }
           else if (sp && dp) { fr.type = 'lost'; m.rat[dp.id] += .15; m.st[o].tk++; if (R() < .45) E(m, o, 'info', pick([dp.name + ' čistim startom oduzima loptu ' + sp.name + '.', sp.name + ' pokušava dribling, ' + dp.name + ' ga zaustavlja.'])); }
         }
       }
-    } else if (R() < .1) {
+    } else if (R() < (tv(T[s], 'build') === 0 && T[o].press === 2 ? .15 : .1)) {
       const di = wpick(S, m, o, (p, r) => r === 'GK' ? 0 : ROLES[r].c[2] + ROLES[r].c[1] * .5), dp = P(o, di);
       if (dp) { fr.type = 'lost'; fr.def = di; m.st[o].tk++; m.rat[dp.id] += .05; }
     }
@@ -392,7 +448,7 @@
       const k = R() < .5 ? 0 : 1, ii = wpick(S, m, k, () => 1), ip = S.players[m.lu[k][ii]];
       if (ip) {
         ip.inj = ri(1, 6); E(m, k, 'inj', ip.name + ' se povrijedio i ne može nastaviti (' + ip.inj + ' sedm.).');
-        const b = bestBench(S, m, k, FORM[cl(S, m, k).tactics.form][ii][0]);
+        const b = bestBench(S, m, k, slotsOf(cl(S, m, k).tactics)[ii][0]);
         if (!(b && doSub(S, m, k, ii, b))) m.lu[k][ii] = null;
       }
     }
@@ -419,7 +475,7 @@
     const o = 1 - s, sp = S.players[m.lu[s][si]], ap = ai >= 0 ? S.players[m.lu[s][ai]] : null, gk = S.players[m.lu[o][0]];
     m.sc[s]++; fr.type = 'goal'; fr.idx = si; fr.idx2 = ai;
     m.rat[sp.id] += 1.1; if (ap) m.rat[ap.id] += .6; if (gk) m.rat[gk.id] -= .25;
-    const slots = FORM[cl(S, m, o).tactics.form]; m.lu[o].forEach((pid, i) => { if (pid && ROLES[slots[i][0]].pos === 'DF') m.rat[pid] -= .12; });
+    const slots = slotsOf(cl(S, m, o).tactics); m.lu[o].forEach((pid, i) => { if (pid && ROLES[slots[i][0]].pos === 'DF') m.rat[pid] -= .12; });
     E(m, s, 'goal', pick(['GOL! ', 'GOOOL! ', 'Mreža se trese! ']) + sp.name + ' pogađa za ' + cl(S, m, s).name + (extra ? ' ' + extra : '') + '.' + (ap ? ' Asistencija: ' + ap.name + '.' : ''), { pid: sp.id, aid: ap ? ap.id : null });
   }
   const winner = m => m.sc[0] > m.sc[1] ? 0 : m.sc[1] > m.sc[0] ? 1 : m.pens ? (m.pens[0] > m.pens[1] ? 0 : 1) : -1;
@@ -747,5 +803,5 @@
     return S;
   }
   const fmtMin = (m, min) => min <= 90 ? min + "'" : min <= 90 + m.add2 ? '90+' + (min - 90) + "'" : (min - m.add2) + "'";
-  root.G = { SPON, SLOTS, sponBase, sponPerf, genSponsors, signSponsor, dropSponsor, renameSponsor, setRef, fmtMin, WORKS, CORNERS, standWork, buildCorner, ensureSx, roofs, roofCost, roofStand, migrate, setupUser, shiftBudget, inject, dateOf, wagesOf, lw, fitOf, rate, ATTRS, ATTR_NAME, ROLES, FORM, TACT, FAC, STANDS, TRAIN, INTENS, ovr, eff, value, wageDemand, avail, squad, newGame, autoLineup, lineupOk, newMatch, step, doSub, simFull, winner, tableSorted, userFixture, startUserMatch, playWeek, isWindow, isWinter, demand, perFan, sponsorWeek, capOf, upkeep, bid, askFee, askWage, acceptOffer, release, renew, promote, upgrade, expand, standCost, takeClub, importRoster, addPlayer, fmt, league, strength };
+  root.G = { VAR, VGRP, DUTY, PINS, zoneRole, slots: slotsOf, varOf, slotC, piOf, setPi, setPos, resetPos, setForm, SPON, SLOTS, sponBase, sponPerf, genSponsors, signSponsor, dropSponsor, renameSponsor, setRef, fmtMin, WORKS, CORNERS, standWork, buildCorner, ensureSx, roofs, roofCost, roofStand, migrate, setupUser, shiftBudget, inject, dateOf, wagesOf, lw, fitOf, rate, ATTRS, ATTR_NAME, ROLES, FORM, TACT, FAC, STANDS, TRAIN, INTENS, ovr, eff, value, wageDemand, avail, squad, newGame, autoLineup, lineupOk, newMatch, step, doSub, simFull, winner, tableSorted, userFixture, startUserMatch, playWeek, isWindow, isWinter, demand, perFan, sponsorWeek, capOf, upkeep, bid, askFee, askWage, acceptOffer, release, renew, promote, upgrade, expand, standCost, takeClub, importRoster, addPlayer, fmt, league, strength };
 })(typeof window !== 'undefined' ? window : globalThis);
